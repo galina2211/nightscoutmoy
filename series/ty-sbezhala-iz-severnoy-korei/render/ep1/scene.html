@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;padding:0;background:#000;overflow:hidden}svg{display:block}</style>
+</head><body><div id="root"></div>
+<script src="subs.js"></script>
+<script>
+// Покадровый 2D-рендер (SVG), 1080x1920.
+const W=1080,H=1920,FPS=24;
+const K='#16131b';
+const OL=(w=8)=>`stroke="${K}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
+const C={mustard:'#D9A43B',mustardD:'#B8862C',skin:'#EDC29C',skinD:'#D6A07C',hair:'#4A2E22',brow:'#3A2318',
+ jeans:'#2E4A78',tee:'#454B57',navy:'#0F1B33',navy2:'#17264A',navy3:'#22365E',warm:'#FFD36B',blue:'#8EC5FF',
+ cat:'#8E919B',catD:'#5F626C',lev:'#24427A'};
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease=t=>{t=clamp(t);return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2};
+const prog=(t,a,b)=>ease((t-a)/(b-a));
+const rnd=i=>{const x=Math.sin(i*12.9898+78.233)*43758.5453;return x-Math.floor(x)};
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+let FRAME=0;
+
+function limb(x1,y1,cx,cy,x2,y2,col,w){const d=`M${x1},${y1} Q${cx},${cy} ${x2},${y2}`;
+ return `<path d="${d}" fill="none" stroke="${K}" stroke-width="${w+16}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`}
+function wrap(str,max){const words=str.split(' ');const lines=[];let cur='';
+ for(const w of words){if((cur+' '+w).trim().length>max&&cur){lines.push(cur);cur=w}else cur=(cur+' '+w).trim()}
+ if(cur)lines.push(cur);return lines}
+function txt(x,y,s,{size=40,fill='#fff',weight=700,anchor='middle',family='Inter',stroke=null,sw=0,extra=''}={}){
+ return `<text x="${x}" y="${y}" font-family="${family}" font-weight="${weight}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" ${stroke?`stroke="${stroke}" stroke-width="${sw}" paint-order="stroke" stroke-linejoin="round"`:''} ${extra}>${esc(s)}</text>`}
+
+// ---------- ПЕРСОНАЖИ ----------
+const STUB=[];for(let i=0;i<90;i++){const a=lerp(0.12*Math.PI,0.88*Math.PI,rnd(i+1));const k=lerp(0.62,0.95,rnd(i+300));
+ const x=Math.cos(a)*150*k,y=Math.sin(a)*182*k;if(Math.abs(x)<48&&y>85&&y<130)continue;if(y<55)continue;STUB.push([x,y])}
+
+function mark(o){
+ const open=o.open??1,P=o.pupil??1,lk=o.look||[0,0],T=(o.turn||0)*38,br=o.brow||0,id=o.id||'m';
+ let s=`<g transform="translate(${o.x},${o.y}) rotate(${o.rot||0}) scale(${o.s||1})">`;
+ const BODY=o.lev?'#2B2E35':C.mustard;
+ s+=`<path d="M-185,250 C-215,165 -120,128 0,138 C120,128 215,165 185,250 C120,290 -120,290 -185,250Z" fill="${o.lev?'#1F2228':C.mustardD}" ${OL()}/>`;
+ s+=`<path d="M-345,760 C-350,430 -272,288 -130,246 L130,246 C272,288 350,430 345,760Z" fill="${BODY}" ${OL()}/>`;
+ s+=`<path d="M-62,247 L0,320 L62,247Z" fill="${o.lev?'#1F4E5A':C.tee}" ${OL()}/>`;
+ s+=`<path d="M-160,252 C-110,305 110,305 160,252" fill="none" ${OL(7)}/>`;
+ if(!o.lev)for(const sx of [-1,1])s+=`<path d="M${sx*46},286 L${sx*52},396" stroke="${K}" stroke-width="15" stroke-linecap="round"/><path d="M${sx*46},286 L${sx*52},396" stroke="#F4E6C4" stroke-width="7" stroke-linecap="round"/>`;
+ s+=`<path d="M-160,575 L160,575" fill="none" ${OL(7)}/>`;
+ s+=`<rect x="-50" y="118" width="100" height="145" rx="24" fill="${C.skinD}" ${OL()}/>`;
+ s+=`<ellipse cx="-148" cy="12" rx="26" ry="42" fill="${C.skin}" ${OL()}/><ellipse cx="148" cy="12" rx="26" ry="42" fill="${C.skin}" ${OL()}/>`;
+ s+=`<ellipse cx="0" cy="0" rx="150" ry="182" fill="${C.skin}" ${OL()}/>`;
+ if(!o.lev)s+=`<g fill="#7A5644" opacity=".38">${STUB.map(p=>`<circle cx="${(p[0]+T*0.4).toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.2"/>`).join('')}</g>`;
+ s+=`<g transform="translate(${T},0)">`;
+ for(const sx of [-1,1]){
+  s+=`<path d="M${sx*60-34},32 Q${sx*60},48 ${sx*60+34},32" fill="none" stroke="#9C7484" stroke-width="7" stroke-linecap="round" opacity=".75"/>`;
+  const ry=Math.max(2,32*open);
+  s+=`<ellipse cx="${sx*60}" cy="-2" rx="40" ry="${ry}" fill="#fff" ${OL(6)}/>`;
+  if(open>0.25){s+=`<clipPath id="ec${sx}${id}"><ellipse cx="${sx*60}" cy="-2" rx="38" ry="${ry-2}"/></clipPath><g clip-path="url(#ec${sx}${id})"><circle cx="${sx*60+lk[0]}" cy="${-2+lk[1]}" r="${19*P}" fill="#3B2416"/><circle cx="${sx*60+lk[0]+6*P}" cy="${-9+lk[1]}" r="${Math.max(3,6*P)}" fill="#fff"/></g>`}
+  else s+=`<path d="M${sx*60-36},-2 Q${sx*60},10 ${sx*60+36},-2" fill="none" ${OL(6)}/>`;
+  s+=`<g transform="translate(${sx*62},${-62-(o.browUp||0)}) rotate(${sx*br})"><rect x="-44" y="-11" width="88" height="22" rx="11" fill="${C.brow}"/></g>`;
+ }
+ s+=`<path d="M-4,40 Q16,62 -8,72" fill="none" stroke="${K}" stroke-width="6" stroke-linecap="round"/>`;
+ const m=o.mouth||'flat';
+ if(m==='flat')s+=`<path d="M-32,114 Q0,120 32,112" fill="none" stroke="${K}" stroke-width="7" stroke-linecap="round"/>`;
+ if(m==='tense')s+=`<path d="M-30,116 L30,110" fill="none" stroke="${K}" stroke-width="7" stroke-linecap="round"/>`;
+ if(m==='open')s+=`<ellipse cx="0" cy="116" rx="17" ry="15" fill="#5A2A2A" ${OL(6)}/>`;
+ s+=`</g>`;
+ if(!o.lev)s+=`<path d="M${48+T*0.6},152 L${68+T*0.6},136" stroke="#FFF3EA" stroke-width="6" stroke-linecap="round"/>`;
+ if(o.lev)s+=`<path d="M-162,10 C-192,-150 -100,-234 10,-226 C137,-218 194,-140 162,10 C150,-70 110,-122 0,-132 C-110,-122 -150,-70 -162,10Z" fill="${C.hair}" ${OL()}/><path d="M-90,-150 Q0,-190 90,-150 M-60,-180 Q10,-205 80,-178" fill="none" stroke="#2C1A12" stroke-width="6" stroke-linecap="round"/>`;
+ else s+=`<path d="M-162,10 C-192,-150 -100,-234 10,-226 C137,-218 194,-140 162,10 C152,-72 126,-112 80,-126 C40,-94 -40,-60 -102,-36 C-130,-24 -150,-8 -162,10Z" fill="${C.hair}" ${OL()}/>`;
+ if(!o.lev)s+=`<path d="M-30,-196 Q24,-176 46,-140 M38,-208 Q92,-184 112,-150 M-90,-170 Q-50,-150 -40,-110" fill="none" stroke="#2C1A12" stroke-width="6" stroke-linecap="round"/>`;
+ const a=o.arm;
+ if(a==='phone'){
+  s+=limb(-285,390,-255,575,-75,470,C.mustard,92);
+  s+=`<g transform="translate(-60,330) rotate(${o.phoneRot??-8})"><rect x="-64" y="-112" width="128" height="224" rx="22" fill="#1C1F27" ${OL()}/><circle cx="-30" cy="-80" r="10" fill="#444"/><circle cx="-30" cy="-50" r="7" fill="#444"/></g>`;
+  if(o.watchR)s+=`<g transform="translate(-128,500) rotate(-30)"><rect x="-28" y="-62" width="56" height="124" rx="12" fill="#111"/><rect x="-17" y="-25" width="34" height="50" rx="6" fill="#33404f"/></g>`;
+  s+=`<ellipse cx="-58" cy="452" rx="50" ry="42" fill="${C.skin}" ${OL()}/><path d="M-90,430 Q-70,420 -50,428" fill="none" ${OL(5)}/>`;
+ }
+ if(a==='chin'){
+  const hx=lerp(260,92,o.armP??1),hy=lerp(700,212,o.armP??1);
+  s+=limb(290,760,300,430,hx,hy,C.mustard,92);
+  if((o.armP??1)>0.6)s+=`<g transform="translate(${hx+60},${hy+66}) rotate(-128)"><rect x="-26" y="-60" width="52" height="120" rx="12" fill="#111"/><rect x="-16" y="-24" width="32" height="48" rx="6" fill="#33404f"/></g>`;
+  s+=`<ellipse cx="${hx-18}" cy="${hy-14}" rx="46" ry="40" fill="${C.skin}" ${OL()}/><path d="M${hx-40},${hy-40} Q${hx-30},${hy-62} ${hx-10},${hy-52}" fill="none" ${OL(6)}/>`;
+ }
+ if(a==='ear'){
+  s+=limb(-285,400,-360,200,-200,60,C.mustard,92);
+  s+=`<g transform="translate(-178,10) rotate(-18)"><rect x="-40" y="-100" width="80" height="170" rx="16" fill="#1C1F27" ${OL()}/></g>`;
+  s+=`<ellipse cx="-195" cy="70" rx="46" ry="42" fill="${C.skin}" ${OL()}/>`;
+ }
+ if(a==='laptop'){
+  s+=limb(-290,420,-270,620,-150,600,C.mustard,92)+limb(290,420,270,620,150,600,C.mustard,92);
+  s+=`<path d="M-280,340 L280,340 L262,660 L-262,660Z" fill="#7C8494" ${OL()}/><circle cx="0" cy="495" r="24" fill="#99A1B1" ${OL(5)}/>`;
+ }
+ s+=`</g>`;return s;
+}
+
+function cat(o){
+ const L=(o.look||0)*16,h=o.hiss||0,ta=o.tail||0,op=o.open??1;
+ let s=`<g transform="translate(${o.x},${o.y}) scale(${o.s||1})">`;
+ const td=`M90,180 C${200+ta*40},170 ${215+ta*60},${40-h*80} ${165+ta*80},${-10-h*130}`;
+ s+=`<path d="${td}" fill="none" stroke="${K}" stroke-width="46" stroke-linecap="round"/><path d="${td}" fill="none" stroke="${C.cat}" stroke-width="30" stroke-linecap="round"/>`;
+ const by=-20-h*45;
+ s+=`<path d="M-118,212 C-142,60 -82,${by} 0,${by} C82,${by} 142,60 118,212Z" fill="${C.cat}" ${OL()}/>`;
+ if(h>0)for(let i=0;i<9;i++){const a=Math.PI*(0.12+0.76*i/8);const x=-Math.cos(a)*112,y=by+70-Math.sin(a)*75;s+=`<path d="M${x-11},${y+8} L${x},${y-26*h} L${x+11},${y+8}Z" fill="${C.cat}" ${OL(5)}/>`}
+ s+=`<path d="M-62,70 Q-42,92 -62,112 M62,70 Q42,92 62,112" fill="none" stroke="${C.catD}" stroke-width="11" stroke-linecap="round"/>`;
+ s+=`<path d="M-42,60 Q0,130 42,60 Q0,95 -42,60Z" fill="#E9ECF1"/>`;
+ s+=`<ellipse cx="-46" cy="210" rx="36" ry="21" fill="#F2F4F7" ${OL()}/><ellipse cx="46" cy="210" rx="36" ry="21" fill="#F2F4F7" ${OL()}/>`;
+ s+=`<g transform="translate(${L*0.7},${by-48}) rotate(${L*0.7})">`;
+ s+=`<path d="M-82,-38 L-72,-134 L-20,-76Z" fill="${C.cat}" ${OL()}/><path d="M-68,-58 L-63,-110 L-35,-74Z" fill="#E9A3A8"/>`;
+ s+=`<path d="M82,-38 L74,-132 L60,-106 L47,-116 L20,-76Z" fill="${C.cat}" ${OL()}/>`;
+ s+=`<ellipse cx="0" cy="-8" rx="98" ry="84" fill="${C.cat}" ${OL()}/>`;
+ s+=`<path d="M-22,-86 L-15,-60 M0,-92 L0,-62 M22,-86 L15,-60" stroke="${C.catD}" stroke-width="9" stroke-linecap="round"/>`;
+ for(const sx of [-1,1]){s+=`<ellipse cx="${sx*37+L}" cy="-16" rx="23" ry="${Math.max(3,27*op)}" fill="#C8E04A" ${OL(6)}/>`;if(op>.3)s+=`<ellipse cx="${sx*37+L*1.4}" cy="-16" rx="${h>0.2?3:5}" ry="20" fill="#111"/>`}
+ s+=`<path d="M${-11+L},16 L${11+L},16 L${L},28Z" fill="#E58A93" ${OL(4)}/>`;
+ if(h>0.2)s+=`<path d="M${-32+L},36 Q${L},74 ${32+L},36Z" fill="#5A1E24" ${OL(5)}/><path d="M${-22+L},38 L${-16+L},53 L${-10+L},39Z M${10+L},39 L${16+L},53 L${22+L},38Z" fill="#fff"/>`;
+ else s+=`<path d="M${-17+L},36 Q${-8+L},44 ${L},32 Q${8+L},44 ${17+L},36" fill="none" stroke="${K}" stroke-width="5" stroke-linecap="round"/>`;
+ s+=`<path d="M-62,22 L-124,8 M-62,34 L-122,44 M62,22 L124,8 M62,34 L122,44" stroke="#E3E6EE" stroke-width="3"/>`;
+ s+=`</g></g>`;return s;
+}
+
+function toyCar(x,y,s,col,rot=0){return `<g transform="translate(${x},${y}) rotate(${rot}) scale(${s})"><path d="M-50,0 L-40,-26 L-14,-30 L0,-50 L30,-50 L42,-28 L52,-24 L54,0Z" fill="${col}" ${OL(6)}/><rect x="-4" y="-44" width="24" height="16" rx="3" fill="#CFE8FF" ${OL(4)}/><circle cx="-26" cy="4" r="14" fill="#222" ${OL(5)}/><circle cx="30" cy="4" r="14" fill="#222" ${OL(5)}/></g>`}
+
+function kid(o){
+ const T=(o.turn||0)*30,ad=o.arm||0,tee=o.tee||'#F2C443';
+ let s=`<g transform="translate(${o.x},${o.y}) scale(${o.s||1})">`;
+ s+=`<path d="M-74,168 L64,168 L74,252 L-84,252Z" fill="#3A5C8C" ${OL()}/>`;
+ s+=`<path d="M-86,246 L86,246 L96,292 L-96,292Z" fill="${C.skin}" ${OL()}/>`;
+ s+=`<path d="M-92,182 C-102,62 -72,22 0,22 C72,22 102,62 92,182Z" fill="${tee}" ${OL()}/>`;
+ const hx=lerp(122,160,ad),hy=lerp(175,265,ad);
+ s+=limb(55,62,112,120,hx,hy-12,tee,46);
+ s+=toyCar(hx+8,hy+30,0.9,'#F2C443',8);
+ s+=`<circle cx="${hx}" cy="${hy}" r="26" fill="${C.skin}" ${OL()}/>`;
+ s+=`<rect x="-26" y="-12" width="52" height="42" fill="${C.skin}" ${OL()}/>`;
+ s+=`<circle cx="0" cy="-72" r="80" fill="${C.skin}" ${OL()}/>`;
+ s+=`<g transform="translate(${T},0)"><circle cx="-26" cy="-62" r="9" fill="#2A1A10"/><circle cx="26" cy="-62" r="9" fill="#2A1A10"/><path d="M-24,-30 Q0,-8 24,-30" fill="none" stroke="${K}" stroke-width="6" stroke-linecap="round"/><circle cx="-46" cy="-38" r="11" fill="#F08A7A" opacity=".55"/><circle cx="46" cy="-38" r="11" fill="#F08A7A" opacity=".55"/></g>`;
+ s+=`<path d="M-86,-80 C-92,-176 92,-176 86,-80Z" fill="#5A3826" ${OL()}/>`;
+ s+=`</g>`;return s;
+}
+
+// детский рисунок: синий (Лев) слева, жёлтый (Марк) справа
+function stickBoy(x,y,col,s=1){return `<g transform="translate(${x},${y}) scale(${s})" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><circle cx="0" cy="-90" r="30"/><path d="M-28,-104 Q0,-136 28,-104"/><path d="M0,-60 L0,20 M0,-30 L-40,-6 M0,-30 L40,-6 M0,20 L-26,80 M0,20 L26,80"/></g>`}
+function childDrawing(o){ // x,y (center), s, cut(0..1), scribble(bool)
+ const w=600,h=440;let s=`<g transform="translate(${o.x},${o.y}) rotate(${o.rot||0}) scale(${o.s||1})">`;
+ const paper=`<rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" fill="#F3E7C4" ${OL(6)}/>`;
+ let inner='';
+ inner+=`<path d="M-290,110 Q-150,90 0,112 T290,104 L290,214 L-290,214Z" fill="#6FA8DC" opacity=".85"/>`;
+ inner+=`<path d="M-280,130 Q-200,120 -120,134 M-60,160 Q40,150 120,166 M150,190 Q220,180 280,192" stroke="#3D7BC0" stroke-width="6" fill="none"/>`;
+ inner+=`<path d="M-230,100 L160,100 L160,124 L-230,124Z" fill="#9A6234" stroke="#6B4020" stroke-width="5"/>`;
+ for(let i=0;i<6;i++)inner+=`<path d="M${-210+i*70},124 L${-210+i*70},190" stroke="#6B4020" stroke-width="8"/>`;
+ inner+=`<circle cx="220" cy="-140" r="44" fill="#F7C52E" stroke="#E89B12" stroke-width="5"/>`;
+ for(let i=0;i<10;i++){const a=i/10*Math.PI*2;inner+=`<path d="M${220+Math.cos(a)*58},${-140+Math.sin(a)*58} L${220+Math.cos(a)*80},${-140+Math.sin(a)*80}" stroke="#F7B32E" stroke-width="6" stroke-linecap="round"/>`}
+ inner+=stickBoy(-110,28,'#2B4FA0')+stickBoy(40,28,'#E9B526');
+ inner+=`<path d="M-70,8 L0,8" stroke="#888" stroke-width="7" stroke-linecap="round"/>`;
+ if(o.scribble)inner+=`<path d="M-160,-110 L-60,-90 L-170,-60 L-50,-40 L-165,-10 L-55,10 L-160,40 L-60,60 L-150,90 L-70,110" stroke="#111" stroke-width="12" fill="none" stroke-linejoin="round" opacity=".92"/>`;
+ inner+=`<g font-family="Inter" font-weight="900" font-size="40" fill="#C0392B"><text x="-250" y="-160" transform="rotate(-6 -250 -160)">МАРК</text><text x="-120" y="-168" transform="rotate(4 -120 -168)">+</text><text x="-80" y="-160" transform="rotate(-3 -80 -160)">ЛЕВ</text></g>`;
+ const cut=o.cut||0;
+ if(cut>0){
+  // правая часть остаётся; левая (с Львом и подписью) падает
+  const fall=cut;
+  s+=`<clipPath id="cR"><rect x="-20" y="${-h/2-10}" width="${w/2+40}" height="${h+20}"/></clipPath><clipPath id="cL"><rect x="${-w/2-10}" y="${-h/2-10}" width="${w/2-10}" height="${h+20}"/></clipPath>`;
+  s+=`<g clip-path="url(#cR)">${paper}${inner}<path d="M-20,${-h/2} L-20,${h/2}" stroke="${K}" stroke-width="6"/></g>`;
+  if(fall<1)s+=`<g opacity="${1-fall}" transform="translate(${-30*fall},${700*fall*fall}) rotate(${-25*fall})"><g clip-path="url(#cL)">${paper}${inner}</g></g>`;
+ } else s+=paper+inner;
+ s+=`</g>`;return s;
+}
+
+// пузырь мессенджера
+function bubble(x,y,text,{max=20,size=44,fill=C.blue,col='#0C1A30',scale=1,anchor='left'}={}){
+ const lines=wrap(text,max);const lw=Math.max(...lines.map(l=>l.length));
+ const bw=Math.min(lw*size*0.56+60,900),bh=lines.length*size*1.28+40;const bx=anchor==='left'?x:x-bw;
+ let s=`<g transform="translate(${bx},${y}) scale(${scale})" >`;
+ s+=`<rect x="0" y="0" width="${bw}" height="${bh}" rx="34" fill="${fill}" ${OL(6)}/>`;
+ lines.forEach((l,i)=>s+=txt(30,40+size*0.9+i*size*1.28-10,l,{size,fill:col,weight:600,anchor:'start'}));
+ s+=`</g>`;return {svg:s,h:bh*scale,w:bw*scale};
+}
+function avatar(x,y,r){return `<g transform="translate(${x},${y})"><circle r="${r}" fill="#F3E7C4" ${OL(5)}/><g transform="scale(${r/130})">${stickBoy(-35,60,'#2B4FA0',0.9)}${stickBoy(35,60,'#E9B526',0.9)}</g></g>`}
+
+function phoneFrame(inner,{x=540,y=930,w=820,h=1520,rot=-2}={}){
+ return `<g transform="translate(${x},${y}) rotate(${rot})"><rect x="${-w/2-26}" y="${-h/2-26}" width="${w+52}" height="${h+52}" rx="90" fill="#121419" ${OL(10)}/>
+ <clipPath id="pclip"><rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx="66"/></clipPath>
+ <g clip-path="url(#pclip)"><g transform="translate(${-w/2},${-h/2})">${inner}</g></g>
+ <rect x="-70" y="${-h/2+18}" width="140" height="38" rx="19" fill="#000"/></g>`}
+function chatScreen(w,h,items){ // items: svg strings already positioned
+ let s=`<rect width="${w}" height="${h}" fill="#0E1626"/>`;
+ s+=`<rect width="${w}" height="190" fill="#16223A"/>`;
+ s+=txt(70,60,'03:17',{size:30,weight:700,anchor:'start'});
+ s+=`<path d="M48,132 L28,112 L48,92" fill="none" stroke="${C.blue}" stroke-width="7" stroke-linecap="round"/>`;
+ s+=avatar(130,120,44);
+ s+=txt(200,118,'Лев',{size:42,weight:800,anchor:'start'})+txt(200,158,'в сети',{size:26,fill:'#7FA6D9',weight:500,anchor:'start'});
+ s+=`<g opacity=".06">${[...Array(14)].map((_,i)=>`<circle cx="${(i*137)%w}" cy="${260+(i*211)%(h-300)}" r="40" fill="#fff"/>`).join('')}</g>`;
+ return s+items.join('');
+}
+function hand(x,y,rot,watch){ // рука держит телефон снизу
+ let s=`<g transform="translate(${x},${y}) rotate(${rot})">`;
+ s+=limb(0,420,0,200,10,40,C.mustard,150);
+ if(watch)s+=`<rect x="-70" y="70" width="150" height="46" rx="12" fill="#111"/><rect x="-20" y="66" width="50" height="54" rx="8" fill="#33404f"/>`;
+ s+=`<ellipse cx="10" cy="0" rx="84" ry="72" fill="${C.skin}" ${OL()}/><path d="M60,-40 Q110,-90 90,-130 Q70,-140 50,-100 Q40,-70 30,-50" fill="${C.skin}" ${OL()}/>`;
+ s+=`</g>`;return s;
+}
+function popup(text,t0,t){ // уведомление сверху
+ if(t<t0)return '';const k=prog(t,t0,t0+0.25);const y=lerp(-260,150,k);
+ const lines=wrap(text,26);const hh=110+lines.length*52;
+ let s=`<g transform="translate(70,${y})"><rect width="940" height="${hh}" rx="44" fill="#E9F2FF" ${OL(7)}/>${avatar(80,80,46)}`;
+ s+=txt(150,76,'Лев',{size:40,weight:800,fill:'#0C1A30',anchor:'start'})+txt(880,76,'сейчас',{size:28,weight:500,fill:'#5C6B85',anchor:'end'});
+ lines.forEach((l,i)=>s+=txt(150,132+i*52,l,{size:40,weight:500,fill:'#0C1A30',anchor:'start'}));
+ return s+`</g>`;
+}
+const overlay=(col,op,mode='multiply')=>`<rect x="-3000" y="-3000" width="7000" height="8000" fill="${col}" opacity="${op}" style="mix-blend-mode:${mode}"/>`;
+const glow=(cx,cy,rx,ry,grad,op=1)=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#${grad})" opacity="${op}" style="mix-blend-mode:screen"/>`;
+
+// ---------- ФОНЫ ----------
+function room(){ // однушка ночью
+ let s=`<rect x="-400" y="-400" width="1900" height="2800" fill="#2A3B63"/>`;
+ s+=`<rect x="-400" y="1350" width="1900" height="1200" fill="#3A3346"/>`;
+ // окно и шторы
+ s+=`<rect x="600" y="180" width="380" height="520" fill="#0C1430" ${OL()}/><circle cx="880" cy="290" r="40" fill="#E8EEF8" opacity=".85"/>`;
+ s+=`<path d="M790,180 L790,700 M600,440 L980,440" stroke="${K}" stroke-width="10"/>`;
+ s+=`<path d="M560,150 Q600,420 570,740 L640,740 Q660,420 630,150Z" fill="#C46A2E" ${OL()}/><path d="M1020,150 Q980,420 1010,740 L940,740 Q920,420 950,150Z" fill="#C46A2E" ${OL()}/>`;
+ s+=`<rect x="560" y="700" width="460" height="34" fill="#E5D3B5" ${OL()}/>`;
+ for(const [px,col] of [[640,'#A0522D'],[760,'#8B4A2B'],[900,'#B5651D']]){s+=`<path d="M${px-30},700 L${px-24},640 L${px+24},640 L${px+30},700Z" fill="${col}" ${OL(6)}/>`;for(let i=0;i<4;i++){const a=-150+i*40;s+=`<ellipse cx="${px+Math.cos(a*Math.PI/180)*40}" cy="${620+Math.sin(a*Math.PI/180)*40}" rx="16" ry="40" transform="rotate(${a+90} ${px+Math.cos(a*Math.PI/180)*40} ${620+Math.sin(a*Math.PI/180)*40})" fill="#4E8A4A" ${OL(5)}/>`}}
+ // книжная полка
+ s+=`<rect x="40" y="260" width="360" height="620" fill="#6B4A30" ${OL()}/>`;
+ for(let r=0;r<4;r++){s+=`<rect x="58" y="${280+r*150}" width="324" height="130" fill="#4A3020"/>`;let x=64;for(let i=0;i<8;i++){const bw=24+rnd(r*9+i)*16,bh=80+rnd(r*7+i+3)*40;const cols=['#B5452F','#D9A43B','#3E6B8C','#6E8B3D','#8C5A9E','#C9785A'];s+=`<rect x="${x}" y="${280+r*150+130-bh}" width="${bw}" height="${bh}" fill="${cols[(r+i)%6]}" ${OL(4)}/>`;x+=bw+4;if(x>360)break}}
+ // торшер
+ s+=`<path d="M470,560 L540,560 L560,660 L450,660Z" fill="#E7C27A" ${OL()}/><path d="M505,660 L505,1350" stroke="${K}" stroke-width="10"/>`;
+ return s;
+}
+function sofa(){
+ let s=`<rect x="-200" y="1300" width="1480" height="900" rx="80" fill="#55658A" ${OL()}/>`;
+ s+=`<rect x="-200" y="1180" width="1480" height="200" rx="70" fill="#64769C" ${OL()}/>`;
+ return s;
+}
+
+// ---------- «ТЫ СБЕЖАЛА ИЗ СЕВЕРНОЙ КОРЕИ»: персонажи и фоны ----------
+const scenes=[];function S(a,b,fn){if(b>a)scenes.push({a,b,fn})}
+const HK='#1B1A22';
+const P={ // персонажи: волосы, одежда
+ minso:{hair:HK,coat:'#6E7A4E',coatD:'#57613C',inner:'#B7463E',style:'bangs',quilt:true},
+ minso2:{hair:HK,coat:'#3D4A5C',coatD:'#2E3846',inner:'#B7463E',style:'bangs'},
+ mom:{hair:'#2A2228',coat:'#5D6E87',coatD:'#475670',inner:'#D8C3A0',style:'bun',age:1},
+ li:{hair:'#3A2420',coat:'#7A2E5A',coatD:'#5E2246',inner:'#E8C14E',style:'perm',lips:'#C8323C'},
+ old:{hair:'#C9C9CF',coat:'#4A3F3A',coatD:'#3A312D',inner:'#8E9C7A',style:'bun',age:2,glasses:true},
+ hr:{hair:HK,coat:'#4B4F57',coatD:'#3A3D44',inner:'#2E5A8C',style:'bob',scarf:'#C8323C'},
+ boy:{hair:HK,coat:'#3E6B8E',coatD:'#2F546F',inner:'#E8C14E',style:'boy'},
+ police:{hair:HK,coat:'#55613F',coatD:'#434D31',inner:'#C9B98A',style:'short',cap:'#3F4A2E'},
+ laopol:{hair:HK,coat:'#5A4A30',coatD:'#46391F',inner:'#C9B98A',style:'short',cap:'#3A2F1C'},
+ guard:{hair:HK,coat:'#55613F',coatD:'#434D31',inner:'#C9B98A',style:'short',cap:'#3F4A2E',ushanka:true},
+ pak:{hair:'#9A9AA2',coat:'#2B2F3A',coatD:'#1F222A',inner:'#E9ECF1',style:'short',glasses:true,tie:'#8C2A2A',age:1},
+ farmer:{hair:HK,coat:'#7A6A4E',coatD:'#5E513A',inner:'#C9B98A',style:'short'}
+};
+const SK='#EEC9A4',SKD='#D8AC86';
+function person(o){
+ const p={...P[o.who||'minso'],...(o.mod||{})};const id=o.id||('p'+(o.who||'m'));
+ const op=o.open??1,lk=o.look||[0,0],T=(o.turn||0)*30,br=o.brow||0,m=o.mouth||'flat';
+ let s=`<g transform="translate(${o.x},${o.y}) rotate(${o.rot||0}) scale(${(o.flip?-1:1)*(o.s||1)},${o.s||1})">`;
+ // волосы сзади
+ if(p.style==='bangs')s+=`<path d="M-178,-10 C-200,-210 200,-210 178,-10 L184,190 Q120,215 90,170 L-90,170 Q-120,215 -184,190Z" fill="${p.hair}" ${OL()}/>`;
+ if(p.style==='bob')s+=`<path d="M-176,-10 C-196,-205 196,-205 176,-10 L172,120 Q100,150 60,110 L-60,110 Q-100,150 -172,120Z" fill="${p.hair}" ${OL()}/>`;
+ if(p.style==='bun')s+=`<circle cx="0" cy="-215" r="62" fill="${p.hair}" ${OL()}/>`;
+ // тело
+ if(!o.noBody){
+  s+=`<path d="M-345,780 C-350,440 -272,292 -130,250 L130,250 C272,292 350,440 345,780Z" fill="${p.coat}" ${OL()}/>`;
+  if(p.quilt)for(let i=0;i<4;i++)s+=`<path d="M${-330+i*6},${420+i*95} Q0,${450+i*95} ${330-i*6},${420+i*95}" fill="none" stroke="${p.coatD}" stroke-width="9"/>`;
+  s+=`<path d="M-70,250 L0,${p.tie?420:340} L70,250Z" fill="${p.inner}" ${OL()}/>`;
+  if(p.tie)s+=`<path d="M-14,262 L14,262 L22,400 L0,430 L-22,400Z" fill="${p.tie}" ${OL(5)}/>`;
+  if(p.coat==='#2B2F3A'||p.cap)s+=`<path d="M-130,250 L-40,470 M130,250 L40,470" stroke="${K}" stroke-width="7"/>`;
+  if(p.scarf)s+=`<path d="M-150,240 Q0,310 150,240 L150,290 Q0,360 -150,290Z" fill="${p.scarf}" ${OL()}/><path d="M60,300 L90,460 L30,460Z" fill="${p.scarf}" ${OL()}/>`;
+ }
+ s+=`<rect x="-48" y="120" width="96" height="140" rx="24" fill="${SKD}" ${OL()}/>`;
+ s+=`<ellipse cx="-150" cy="14" rx="24" ry="40" fill="${SK}" ${OL()}/><ellipse cx="150" cy="14" rx="24" ry="40" fill="${SK}" ${OL()}/>`;
+ s+=`<ellipse cx="0" cy="0" rx="152" ry="180" fill="${SK}" ${OL()}/>`;
+ if(p.age===2)s+=`<path d="M-120,70 Q-100,90 -80,80 M120,70 Q100,90 80,80 M-40,-90 Q0,-100 40,-90" fill="none" stroke="#B08868" stroke-width="5" stroke-linecap="round"/>`;
+ s+=`<g transform="translate(${T},0)">`;
+ for(const sx of [-1,1]){
+  const ry=Math.max(2,26*op);
+  s+=`<ellipse cx="${sx*58}" cy="4" rx="38" ry="${ry}" fill="#fff" ${OL(6)}/>`;
+  if(op>0.25)s+=`<clipPath id="e${sx}${id}"><ellipse cx="${sx*58}" cy="4" rx="36" ry="${ry-2}"/></clipPath><g clip-path="url(#e${sx}${id})"><circle cx="${sx*58+lk[0]}" cy="${4+lk[1]}" r="${17*(o.pupil??1)}" fill="#24160E"/><circle cx="${sx*58+lk[0]+6}" cy="${-3+lk[1]}" r="5" fill="#fff"/></g>`;
+  else s+=`<path d="M${sx*58-34},4 Q${sx*58},16 ${sx*58+34},4" fill="none" ${OL(6)}/>`;
+  s+=`<g transform="translate(${sx*60},${-52-(o.browUp||0)}) rotate(${sx*br})"><rect x="-40" y="-9" width="80" height="18" rx="9" fill="${p.age===2?'#9A9AA2':'#2A1A14'}"/></g>`;
+  if(p.glasses)s+=`<circle cx="${sx*58}" cy="4" r="50" fill="none" ${OL(7)}/>`;
+  if(o.tears){const k=(FRAME*0.04+(sx>0?0.5:0))%1;s+=`<path d="M${sx*58},${36+k*90} q-12,22 0,30 q12,-8 0,-30Z" fill="#8EC5FF" ${OL(4)} opacity="${1-k*0.6}"/><path d="M${sx*58-10},30 L${sx*58-14},${80}" stroke="#8EC5FF" stroke-width="8" stroke-linecap="round" opacity=".8"/>`}
+ }
+ if(p.glasses)s+=`<path d="M-8,4 L8,4" ${OL(7)}/>`;
+ if(o.blush!==false&&!p.cap)s+=`<ellipse cx="-92" cy="62" rx="26" ry="12" fill="#F29A8E" opacity=".45"/><ellipse cx="92" cy="62" rx="26" ry="12" fill="#F29A8E" opacity=".45"/>`;
+ s+=`<path d="M-2,44 Q12,62 -6,70" fill="none" stroke="${K}" stroke-width="6" stroke-linecap="round"/>`;
+ const lc=p.lips||K;
+ if(m==='flat')s+=`<path d="M-28,108 Q0,114 28,106" fill="none" stroke="${lc}" stroke-width="${p.lips?10:7}" stroke-linecap="round"/>`;
+ if(m==='tense')s+=`<path d="M-26,110 L26,104" fill="none" stroke="${lc}" stroke-width="7" stroke-linecap="round"/>`;
+ if(m==='sad')s+=`<path d="M-28,114 Q0,98 28,114" fill="none" stroke="${lc}" stroke-width="7" stroke-linecap="round"/>`;
+ if(m==='smile')s+=`<path d="M-34,100 Q0,132 34,100" fill="none" stroke="${lc}" stroke-width="${p.lips?10:7}" stroke-linecap="round"/>`;
+ if(m==='smirk')s+=`<path d="M-30,110 Q10,116 34,96" fill="none" stroke="${lc}" stroke-width="10" stroke-linecap="round"/>`;
+ if(m==='open')s+=`<ellipse cx="0" cy="110" rx="18" ry="16" fill="#5A2A2A" stroke="${lc}" stroke-width="6"/>`;
+ if(m==='shout')s+=`<path d="M-34,96 Q0,90 34,96 Q30,150 0,150 Q-30,150 -34,96Z" fill="#5A2A2A" ${OL(6)}/>`;
+ s+=`</g>`;
+ // волосы спереди
+ if(p.style==='bangs')s+=`<path d="M-158,-20 C-176,-260 176,-260 158,-20 Q150,-60 120,-70 L80,-50 L40,-72 L0,-52 L-40,-72 L-80,-50 L-120,-70 Q-150,-60 -158,-20Z" fill="${p.hair}" ${OL()}/>`;
+ if(p.style==='bob')s+=`<path d="M-160,40 C-184,-262 176,-268 160,20 Q140,-70 40,-110 Q-60,-60 -130,-40 Q-150,-10 -160,40Z" fill="${p.hair}" ${OL()}/>`;
+ if(p.style==='bun')s+=`<path d="M-158,0 C-176,-256 176,-256 158,0 C150,-80 100,-130 0,-128 C-100,-130 -150,-80 -158,0Z" fill="${p.hair}" ${OL()}/>`;
+ if(p.style==='perm'){s+=`<path d="M-160,20 C-196,-262 196,-262 160,20 C150,-60 100,-110 0,-110 C-100,-110 -150,-60 -160,20Z" fill="${p.hair}" ${OL()}/>`;for(let i=0;i<9;i++){const a=Math.PI*(1.05+i*0.1);s+=`<circle cx="${Math.cos(a)*165}" cy="${-20+Math.sin(a)*170}" r="42" fill="${p.hair}" ${OL(6)}/>`}}
+ if(p.style==='short'||p.style==='boy')s+=`<path d="M-158,-10 C-178,-258 178,-258 158,-10 C148,-80 110,-118 30,-122 C-20,-100 -110,-90 -158,-10Z" fill="${p.hair}" ${OL()}/>`;
+ if(p.cap&&!p.ushanka)s+=`<path d="M-170,-70 C-170,-230 170,-230 170,-70Z" fill="${p.cap}" ${OL()}/><path d="M-190,-70 Q0,-30 190,-70 L200,-40 Q0,0 -200,-40Z" fill="#22261A" ${OL(6)}/><circle cx="0" cy="-150" r="22" fill="#D4B03A" ${OL(5)}/>`;
+ if(p.ushanka)s+=`<path d="M-180,-30 C-190,-240 190,-240 180,-30 L190,110 L130,110 L130,-40 L-130,-40 L-130,110 L-190,110Z" fill="${p.cap}" ${OL()}/><rect x="-140" y="-90" width="280" height="60" rx="20" fill="#6E5A40" ${OL()}/><circle cx="0" cy="-150" r="20" fill="#C8323C" ${OL(5)}/>`;
+ if(o.capShadow)s+=`<path d="M-152,-40 Q0,-10 152,-40 L152,30 Q0,60 -152,30Z" fill="#000" opacity="${o.capShadow}"/>`;
+ // руки
+ const a=o.arm;
+ if(a==='ear'){s+=limb(240,420,330,200,170,60,p.coat,100);s+=`<rect x="120" y="-40" width="70" height="130" rx="16" fill="#1C1F27" ${OL(6)} transform="rotate(-12 155 25)"/><ellipse cx="190" cy="70" rx="50" ry="44" fill="${SK}" ${OL()}/>`}
+ if(a==='mouth'){s+=limb(-260,520,-200,300,-40,150,p.coat,100);s+=`<ellipse cx="-30" cy="130" rx="60" ry="52" fill="${SK}" ${OL()}/>`}
+ if(a==='phone'){s+=limb(-260,520,-210,700,-40,560,p.coat,100);s+=`<g transform="translate(-20,450) rotate(-8)"><rect x="-64" y="-112" width="128" height="224" rx="22" fill="#1C1F27" ${OL()}/></g><ellipse cx="-30" cy="560" rx="54" ry="46" fill="${SK}" ${OL()}/>`}
+ if(a==='flash'){s+=limb(260,520,360,420,250,250,p.coat,100);s+=`<rect x="200" y="150" width="70" height="150" rx="12" fill="#2A2A2A" ${OL(6)}/><ellipse cx="240" cy="270" rx="50" ry="44" fill="${SK}" ${OL()}/>`}
+ if(a==='up'){for(const sx of [-1,1]){s+=limb(sx*240,400,sx*330,120,sx*200,-200,p.coat,100);s+=`<ellipse cx="${sx*200}" cy="-220" rx="50" ry="44" fill="${SK}" ${OL()}/>`}}
+ if(a==='point'){s+=limb(240,420,420,330,560,250,p.coat,100);s+=`<ellipse cx="580" cy="245" rx="50" ry="40" fill="${SK}" ${OL()}/>`}
+ return s+`</g>`;
+}
+// вид сзади (силуэт)
+function back(o){const p=P[o.who||'minso'];return `<g transform="translate(${o.x},${o.y}) scale(${o.s||1})"><path d="M-345,780 C-350,440 -272,292 -130,250 L130,250 C272,292 350,440 345,780Z" fill="${p.coat}" ${OL()}/>${p.quilt?[0,1,2].map(i=>`<path d="M-330,${430+i*100} Q0,${460+i*100} 330,${430+i*100}" fill="none" stroke="${p.coatD}" stroke-width="9"/>`).join(''):''}<rect x="-48" y="150" width="96" height="120" rx="24" fill="${SKD}" ${OL()}/><ellipse cx="0" cy="0" rx="160" ry="185" fill="${p.hair}" ${OL()}/>${p.style==='bangs'?`<path d="M-178,-10 L-184,190 Q-120,215 -90,170 L90,170 Q120,215 184,190 L178,-10" fill="${p.hair}" ${OL()}/>`:''}${p.style==='bun'?`<circle cx="0" cy="-150" r="62" fill="${p.hair}" ${OL()}/>`:''}</g>`}
+
+// ---------- ФОНЫ ----------
+const BG=(c)=>`<rect x="-1500" y="-1500" width="4100" height="5000" fill="${c}"/>`;
+function stars(n=50,h=900){let s='';for(let i=0;i<n;i++)s+=`<circle cx="${-300+rnd(i)*1700}" cy="${-300+rnd(i+50)*h}" r="${2+rnd(i+90)*3}" fill="#fff" opacity="${0.3+rnd(i+7)*0.6}"/>`;return s}
+function snow(t,n=60){let s='';for(let i=0;i<n;i++){const y=((rnd(i)*2400+t*(80+rnd(i+3)*80))%2600)-400;const x=-300+rnd(i+20)*1700+Math.sin(t+i)*30;s+=`<circle cx="${x}" cy="${y}" r="${3+rnd(i+40)*5}" fill="#fff" opacity=".8"/>`}return s}
+function river(t,o={}){ // замёрзшая река ночью
+ let s=BG('#0B1328')+stars(60,800);
+ s+=`<circle cx="820" cy="260" r="80" fill="#E8EEF8" opacity=".9"/>`;
+ s+=`<path d="M-500,820 L1600,820 L1600,940 L-500,940Z" fill="#1A2238" ${OL(6)}/>`;
+ for(let i=0;i<9;i++){const x=-200+i*180;s+=`<rect x="${x}" y="${760-rnd(i)*80}" width="${90+rnd(i+3)*60}" height="${80+rnd(i)*80}" fill="#22283A" ${OL(5)}/><rect x="${x+20}" y="${780-rnd(i)*80}" width="22" height="22" fill="#FFD36B" opacity=".9"/>`}
+ s+=txt(540,700,'КИТАЙ',{size:40,weight:900,fill:'#FFD36B',extra:'opacity=".55" letter-spacing="12"'});
+ s+=`<path d="M-500,940 L1600,940 L1600,1700 L-500,1700Z" fill="#9FB3CF" ${OL(6)}/>`;
+ for(let i=0;i<14;i++)s+=`<path d="M${-300+rnd(i)*1600},${980+rnd(i+5)*680} l${80+rnd(i)*120},${-10+rnd(i+2)*20}" stroke="#C8D6EA" stroke-width="7" stroke-linecap="round"/>`;
+ if(o.crack){const k=o.crack;s+=`<path d="M540,1400 L${540+80*k},${1360-40*k} L${540+160*k},${1390-90*k} M540,1400 L${540-90*k},${1440+30*k} L${540-200*k},${1420+60*k} M540,1400 L${560-20*k},${1480+60*k}" fill="none" stroke="#2A3A5A" stroke-width="7" stroke-linecap="round"/>`}
+ s+=`<path d="M-500,1700 Q300,1650 1600,1720 L1600,2600 L-500,2600Z" fill="#DDE6F2" ${OL(6)}/>`;
+ if(o.tower!==false)s+=`<g transform="translate(130,1500)"><path d="M-60,200 L-30,-260 L30,-260 L60,200" fill="none" stroke="#3A3226" stroke-width="16"/><path d="M-50,100 L50,0 M-50,0 L50,100" stroke="#3A3226" stroke-width="10"/><rect x="-80" y="-360" width="160" height="110" fill="#4A3F30" ${OL(7)}/><path d="M-100,-360 L0,-430 L100,-360Z" fill="#3A3226" ${OL(7)}/></g>`;
+ s+=snow(t,50);
+ return s;
+}
+function hyesanRoom(){ // тесная комната, одна лампочка
+ let s=BG('#3A3630')+`<rect x="-500" y="1250" width="2100" height="1300" fill="#5A4636" ${OL()}/>`;
+ s+=`<rect x="640" y="250" width="320" height="360" fill="#0C1430" ${OL(10)}/><path d="M800,250 L800,610 M640,430 L960,430" stroke="${K}" stroke-width="9"/>`;
+ s+=`<rect x="80" y="230" width="300" height="200" fill="#C9B68A" ${OL(8)}/>${[0,1].map(i=>`<rect x="${120+i*120}" y="270" width="100" height="120" fill="#8A7A5A" ${OL(5)}/>`).join('')}`;
+ s+=`<path d="M540,-400 L540,140" stroke="${K}" stroke-width="6"/><ellipse cx="540" cy="170" rx="40" ry="50" fill="#FFE9A8" ${OL(6)}/>`;
+ return s;
+}
+function chinaRoom(){ // деревенский дом в Китае
+ let s=BG('#8C5A3C')+`<rect x="-500" y="1300" width="2100" height="1300" fill="#5A3A28" ${OL()}/>`;
+ for(let i=0;i<8;i++)s+=`<path d="M-500,${80+i*150} L1600,${80+i*150}" stroke="#7A4C32" stroke-width="6"/>`;
+ s+=`<g transform="translate(860,330)"><path d="M0,-120 L0,-60" stroke="${K}" stroke-width="6"/><ellipse cx="0" cy="0" rx="90" ry="70" fill="#D8322C" ${OL()}/><path d="M-80,0 L80,0 M0,-70 L0,70" stroke="#A8221E" stroke-width="6"/><path d="M-10,70 L-14,140 M10,70 L14,140" stroke="#E8C14E" stroke-width="8"/></g>`;
+ s+=`<rect x="80" y="250" width="300" height="420" fill="#1A1E2E" ${OL(10)}/><path d="M230,250 L230,670 M80,460 L380,460" stroke="${K}" stroke-width="9"/>`;
+ return s;
+}
+function cornfield(t,bus){
+ let s=BG('#0E1630')+stars(40,700)+`<circle cx="200" cy="300" r="60" fill="#E8EEF8" opacity=".85"/>`;
+ s+=`<path d="M-500,1000 L1600,1000 L1600,2600 L-500,2600Z" fill="#1E2A1A"/>`;
+ if(bus){const k=bus;s+=`<ellipse cx="${lerp(1400,900,k)}" cy="960" rx="${80+200*k}" ry="${30+50*k}" fill="#FFE9A8" opacity="${0.4+0.4*k}"/><circle cx="${lerp(1370,860,k)}" cy="960" r="${10+16*k}" fill="#FFF6D0"/><circle cx="${lerp(1430,960,k)}" cy="960" r="${10+16*k}" fill="#FFF6D0"/>`}
+ for(let r=0;r<6;r++)for(let i=0;i<16;i++){const x=-400+i*120+(r%2)*60,y=1000+r*240,h=260+r*60,sw=Math.sin(t*2+i+r)*12;
+  s+=`<path d="M${x},${y+h} Q${x+sw},${y+h/2} ${x+sw*2},${y}" stroke="#3E5A2A" stroke-width="${10+r*3}" fill="none"/><path d="M${x+sw},${y+h*0.5} q40,-30 70,-10 M${x+sw*1.4},${y+h*0.3} q-40,-30 -70,-10" stroke="#4E6E32" stroke-width="${8+r*2}" fill="none" stroke-linecap="round"/>`}
+ return s;
+}
+function busInside(t){
+ let s=BG('#1A1E28');
+ for(let i=0;i<4;i++){const x=-300+i*420;s+=`<rect x="${x}" y="300" width="340" height="300" rx="30" fill="#0A0E1A" ${OL(8)}/>`;for(let j=0;j<3;j++)s+=`<circle cx="${x+((t*300+j*150+i*80)%340)}" cy="${400+j*60}" r="6" fill="#FFD36B" opacity=".6"/>`}
+ s+=`<rect x="-500" y="620" width="2100" height="40" fill="#2A2F3C"/>`;
+ s+=`<path d="M380,700 L700,700 L900,2600 L180,2600Z" fill="#3A3A44" ${OL(6)}/>`;
+ return s;
+}
+function seatRow(x,y,s,col='#3B5A8C'){return `<g transform="translate(${x},${y}) scale(${s})"><rect x="-200" y="-260" width="400" height="300" rx="40" fill="${col}" ${OL()}/><rect x="-220" y="20" width="440" height="80" rx="30" fill="${col}" ${OL()}/><rect x="-170" y="-250" width="340" height="60" rx="20" fill="#E9ECF1" ${OL(5)}/></g>`}
+function basement(t){
+ let s=BG('#2A2420')+`<rect x="-500" y="1250" width="2100" height="1300" fill="#3A302A" ${OL()}/>`;
+ for(let i=0;i<7;i++)for(let j=0;j<8;j++)s+=`<rect x="${-400+i*260+(j%2)*130}" y="${-200+j*180}" width="250" height="170" fill="none" stroke="#3A322C" stroke-width="6"/>`;
+ s+=`<rect x="510" y="250" width="60" height="300" fill="#8A6A44" ${OL(7)}/><rect x="420" y="330" width="240" height="60" fill="#8A6A44" ${OL(7)}/>`;
+ for(const [x,y] of [[200,1180],[880,1180]]){const f=Math.sin(t*9+x)*4;s+=`<rect x="${x-18}" y="${y-80}" width="36" height="80" fill="#F2E8D0" ${OL(5)}/><path d="M${x},${y-130+f} Q${x+18},${y-100} ${x},${y-84} Q${x-18},${y-100} ${x},${y-130+f}Z" fill="#FFB84A"/>`}
+ s+=glow(540,700,700,700,'gWarm',0.55);
+ return s;
+}
+function trainInside(t){
+ let s=BG('#4A3A30');
+ s+=`<rect x="-500" y="250" width="2100" height="520" fill="#1A1E2E" ${OL(8)}/>`;
+ for(let i=0;i<12;i++){const x=((-t*900+i*260)%2400+2400)%2400-600;s+=`<path d="M${x},770 L${x+20},500 L${x+40},770" fill="#0E1220"/><circle cx="${x+120}" cy="${560+rnd(i)*120}" r="5" fill="#FFD36B" opacity=".7"/>`}
+ for(let i=0;i<5;i++)s+=`<rect x="${-400+i*480}" y="250" width="40" height="520" fill="#5A4A3E" ${OL(6)}/>`;
+ s+=`<rect x="-500" y="770" width="2100" height="60" fill="#6A5446" ${OL(6)}/>`;
+ s+=`<rect x="-500" y="1500" width="2100" height="1100" fill="#3A2E26"/>`;
+ return s;
+}
+function station(){
+ let s=BG('#1E2230')+`<rect x="-500" y="1150" width="2100" height="1400" fill="#5A5E68" ${OL()}/><rect x="-500" y="1150" width="2100" height="30" fill="#E8C14E"/>`;
+ for(let i=0;i<5;i++)s+=`<rect x="${-300+i*400}" y="-200" width="50" height="1350" fill="#2A2E3A" ${OL(6)}/>`;
+ s+=`<g transform="translate(540,420)"><circle r="120" fill="#F4F1E8" ${OL(10)}/><path d="M0,0 L0,-80 M0,0 L60,30" stroke="${K}" stroke-width="12" stroke-linecap="round"/></g>`;
+ s+=`<rect x="300" y="620" width="480" height="110" rx="10" fill="#1F4E8C" ${OL(7)}/>`+txt(540,697,'昆明 KUNMING',{size:54,weight:900});
+ return s;
+}
+function jungle(t,dark=1){
+ let s=BG('#081A14')+stars(25,500);
+ for(let l=0;l<4;l++)for(let i=0;i<9;i++){const x=-400+i*220+l*70,y=300+l*380,sw=Math.sin(t*1.5+i+l)*10;const col=['#0E2E22','#123A2A','#184832','#1E5A3C'][l];
+  s+=`<path d="M${x},${y+500} Q${x+sw},${y+200} ${x+20},${y}" stroke="#0A2018" stroke-width="${18+l*6}" fill="none"/>`;
+  for(let k=0;k<5;k++){const a=-2.6+k*1.1;s+=`<path d="M${x+20},${y} q${Math.cos(a)*200},${Math.sin(a)*120-40} ${Math.cos(a)*320+sw},${Math.sin(a)*200+60}" stroke="${col}" stroke-width="${40+l*10}" fill="none" stroke-linecap="round"/>`}}
+ s+=`<path d="M-500,1900 Q540,1800 1600,1900 L1600,2600 L-500,2600Z" fill="#3A2A1A" ${OL()}/>`;
+ return s+overlay('#06100C',0.3*dark);
+}
+function cell(){
+ let s=BG('#5A5E5A')+`<rect x="-500" y="1300" width="2100" height="1300" fill="#454844" ${OL()}/>`;
+ for(let i=0;i<20;i++)s+=`<path d="M${-300+rnd(i)*1600},${rnd(i+9)*1200} l${20+rnd(i)*40},${10}" stroke="#4A4E4A" stroke-width="6"/>`;
+ s+=`<rect x="700" y="200" width="200" height="140" fill="#9FC3E8" ${OL(8)}/>${[0,1,2].map(i=>`<path d="M${740+i*60},200 L${740+i*60},340" stroke="${K}" stroke-width="10"/>`).join('')}`;
+ return s;
+}
+function bars(op=1){let s='';for(let i=0;i<9;i++)s+=`<rect x="${-380+i*190}" y="-400" width="34" height="3000" fill="#2A2C30" ${OL(6)} opacity="${op}"/>`;return s+`<rect x="-500" y="260" width="2100" height="34" fill="#2A2C30" ${OL(6)}/>`}
+function clouds(t){
+ let s=BG('#6FA8E8')+`<rect x="-500" y="1100" width="2100" height="1500" fill="#F4F6FA"/>`;
+ for(let i=0;i<10;i++){const x=((i*260-t*80)%2000+2000)%2000-500;s+=`<g transform="translate(${x},${1080+(i%3)*90})">${[0,1,2].map(k=>`<circle cx="${k*90}" cy="${-k%2*40}" r="${90+k*10}" fill="#fff"/>`).join('')}</g>`}
+ return s;
+}
+function planeWindow(inner){return `<rect x="-1500" y="-1500" width="4100" height="5000" fill="#D8DDE6"/><clipPath id="pw"><rect x="240" y="500" width="600" height="840" rx="280"/></clipPath><g clip-path="url(#pw)">${inner}</g><rect x="240" y="500" width="600" height="840" rx="280" fill="none" stroke="#B8BEC8" stroke-width="60"/><rect x="240" y="500" width="600" height="840" rx="280" fill="none" ${OL(10)}/>`}
+function seoul(t){
+ let s=BG('#0E1430')+stars(30,500)+`<path d="M-500,1500 L1600,1500 L1600,2600 L-500,2600Z" fill="#101830"/>`;
+ for(let i=0;i<16;i++){const x=-400+i*120,h=400+rnd(i)*700,w=100+rnd(i+1)*40;s+=`<rect x="${x}" y="${1500-h}" width="${w}" height="${h}" fill="${['#1E2A50','#243460','#1A2446'][i%3]}" ${OL(5)}/>`;
+  for(let r=0;r<h/60-1;r++)for(let c=0;c<3;c++)if(rnd(i*31+r*7+c)>0.35)s+=`<rect x="${x+12+c*(w-24)/3}" y="${1500-h+20+r*60}" width="${(w-24)/3-10}" height="34" fill="${rnd(i+r+c)>0.5?'#FFD36B':'#8EC5FF'}" opacity="${0.6+0.4*Math.sin(t*2+i+r)}"/>`}
+ s+=`<g transform="translate(540,780)"><rect x="-14" y="0" width="28" height="300" fill="#2A3460" ${OL(5)}/><ellipse cx="0" cy="0" rx="60" ry="30" fill="#2A3460" ${OL(5)}/><path d="M0,-30 L0,-170" stroke="${K}" stroke-width="8"/><circle cx="0" cy="-170" r="10" fill="#FF5A4E"/></g>`;
+ for(let i=0;i<14;i++)s+=`<path d="M${-400+i*150},${1640+(i%3)*30} l90,0" stroke="${i%2?'#FFD36B':'#FF7A5A'}" stroke-width="8" opacity=".6"/>`;
+ return s;
+}
+// карта маршрута
+const ROUTE=[[700,520,'Хесан'],[640,600,''],[600,700,'Китай'],[480,900,''],[400,1120,'Куньмин'],[420,1240,'Лаос'],[450,1370,'Таиланд']];
+function routeMap(t,upto,o={}){
+ let s=BG('#E8DCC0');
+ s+=`<path d="M560,300 Q760,260 860,420 Q900,520 780,600 Q720,660 760,720 L700,760 Q640,700 660,620 Q600,540 640,470Z" fill="#C8B890" ${OL(7)}/>`;
+ s+=`<path d="M-200,350 Q200,250 560,300 Q660,450 640,470 Q600,540 660,620 Q560,760 520,1000 Q380,1150 300,1200 Q200,1400 -200,1500Z" fill="#D6C9A6" ${OL(7)}/>`;
+ s+=`<path d="M300,1200 Q420,1180 520,1300 Q470,1500 380,1600 Q240,1560 200,1420Z" fill="#CDBE98" ${OL(7)}/>`;
+ s+=`<path d="M780,600 Q840,760 880,820 L920,960 L800,980 Q760,840 760,720Z" fill="#C8B890" ${OL(7)}/>`+txt(900,1030,'Сеул',{size:36,weight:900,fill:'#2A2A2A'});
+ s+=`<circle cx="860" cy="900" r="14" fill="#2E5A8C" ${OL(5)}/>`;
+ const pts=ROUTE.slice(0,Math.max(2,Math.ceil(upto)+1));let d=`M${ROUTE[0][0]},${ROUTE[0][1]}`;
+ const n=upto;for(let i=1;i<ROUTE.length;i++){const f=clamp(n-(i-1));if(f<=0)break;const [x0,y0]=ROUTE[i-1],[x1,y1]=ROUTE[i];d+=` L${lerp(x0,x1,f)},${lerp(y0,y1,f)}`}
+ s+=`<path d="${d}" fill="none" stroke="#C62828" stroke-width="12" stroke-dasharray="26 16" stroke-linecap="round"/>`;
+ ROUTE.forEach(([x,y,l],i)=>{if(l&&i<=n+0.01){s+=`<circle cx="${x}" cy="${y}" r="16" fill="#C62828" ${OL(5)}/>`+txt(x-30,y+10,l,{size:38,weight:900,fill:'#2A2A2A',anchor:'end'})}});
+ if(o.fly)s+=`<path d="M450,1370 Q800,1200 860,900" fill="none" stroke="#2E5A8C" stroke-width="10" stroke-dasharray="20 14" stroke-dashoffset="${-t*60}" opacity="${o.fly}"/>`;
+ return s;
+}
+// крупные предметы
+function passport(x,y,s,name,rot=0){return `<g transform="translate(${x},${y}) rotate(${rot}) scale(${s})"><rect x="-260" y="-180" width="520" height="360" rx="20" fill="#F2EAD8" ${OL(8)}/><rect x="-230" y="-140" width="170" height="220" fill="#C9D3DE" ${OL(6)}/><circle cx="-145" cy="-60" r="50" fill="${SK}" ${OL(5)}/><path d="M-200,-70 C-200,-140 -90,-140 -90,-70" fill="${HK}"/><path d="M-210,80 Q-145,10 -80,80" fill="#3D4A5C" ${OL(5)}/>${txt(110,-100,'中华人民共和国',{size:30,weight:800,fill:'#8C2A2A'})}${txt(-30,-20,'姓名',{size:26,fill:'#555',anchor:'start'})}${txt(-30,30,name,{size:44,weight:900,fill:'#1A1A1A',anchor:'start'})}${[0,1,2].map(i=>`<path d="M-30,${80+i*30} L220,${80+i*30}" stroke="#AAB" stroke-width="6"/>`).join('')}</g>`}
+function phoneBig(x,y,s,screen,rot=0){return `<g transform="translate(${x},${y}) rotate(${rot}) scale(${s})"><rect x="-200" y="-380" width="400" height="760" rx="56" fill="#1C1F27" ${OL(10)}/><rect x="-176" y="-340" width="352" height="680" rx="30" fill="#0F2347"/>${screen}</g>`}
+function lamp(x,y,on=1){return `<g transform="translate(${x},${y})"><ellipse cx="0" cy="0" rx="26" ry="32" fill="${on?'#FFE9A8':'#555'}" ${OL(5)}/></g>`}
+
+// ---------- ТИТР ----------
+function titleCard(t,ep,cta,next){
+ let s=BG('#050508')+snow(t,30);
+ const rev=prog(t,0.1,1.4);
+ const title=`<g font-family="Inter" font-weight="900" text-anchor="middle" fill="#F4F1E8" stroke="${K}" stroke-width="4"><text x="540" y="640" font-size="104" transform="rotate(-2 540 640)">ТЫ СБЕЖАЛА</text><text x="540" y="770" font-size="84" transform="rotate(1 540 770)">ИЗ СЕВЕРНОЙ</text><text x="540" y="890" font-size="104" transform="rotate(-1 540 890)">КОРЕИ</text></g>`;
+ s+=`<clipPath id="rv"><rect x="0" y="500" width="${1080*rev}" height="450"/></clipPath><g clip-path="url(#rv)">${title}</g>`;
+ s+=`<g opacity="${prog(t,1.2,1.7)}"><path d="M300,1020 Q540,990 780,1020" stroke="#C62828" stroke-width="10" stroke-dasharray="24 14" fill="none"/></g>`;
+ s+=`<g opacity="${prog(t,1.5,2.0)}" transform="translate(540,1130) rotate(-3)"><rect x="-210" y="-70" width="420" height="110" rx="20" fill="${ep==='ФИНАЛ'?'#C62828':'#E8C14E'}" ${OL(8)}/>${txt(0,10,ep,{size:68,weight:900,fill:ep==='ФИНАЛ'?'#fff':'#16131b'})}</g>`;
+ s+=`<g opacity="${prog(t,2.1,2.6)}">${txt(540,1330,cta,{size:44,weight:800})}${txt(540,1410,next,{size:40,weight:600,fill:'#9AA3B5'})}</g>`;
+ return s;
+}
+const tk=(t,on=true)=>on&&Math.sin(t*15)>0?'open':'flat';
+const SH=(t,a,d=0.6,amp=12)=>t>a&&t<a+d?Math.sin(t*90)*amp*(1-(t-a)/d):0;
+function cop(o){return person({...o,who:o.who||'police',capShadow:o.capShadow??0.35})}
+function hands(t,k){ // рука старушки берёт руку героини
+ let s=`<g>${limb(-400,1500,0,1400,lerp(200,420,k),1250,'#4A3F3A',140)}<ellipse cx="${lerp(240,460,k)}" cy="1240" rx="110" ry="80" fill="${SK}" ${OL()}/><path d="M${lerp(200,420,k)},1210 q40,-30 80,0 M${lerp(210,430,k)},1260 q40,-30 80,0" fill="none" stroke="#B08868" stroke-width="5"/></g>`;
+ s=`${limb(1500,1600,1000,1500,620,1300,'#6E7A4E',140)}<ellipse cx="600" cy="1290" rx="110" ry="84" fill="${SK}" ${OL()}/>`+s;
+ return s;
+}
+
+const L=[[0.0, 5.573], [6.023, 5.759], [12.231, 3.994], [16.675, 3.204], [20.33, 4.04], [24.82, 2.508], [27.778, 4.458], [32.486, 1.672], [34.608, 4.876], [39.934, 3.627], [44.361, 2.926]];const TOTAL_=50.49;
+const ln=i=>i<=1?0:L[i-1][0],le=i=>L[i-1][0]+L[i-1][1];
+function seq(arr){arr.forEach((x,k)=>S(x[0],k<arr.length-1?arr[k+1][0]:TOTAL_,x[1]))}
+// СЕРИЯ 1 — «ЛЁД»
+const breath=(x,y,t)=>`<g opacity="${0.5+0.4*Math.sin(t*3)}"><ellipse cx="${x+Math.sin(t*2)*10}" cy="${y-(t*40%60)}" rx="${40+(t*30%40)}" ry="26" fill="#fff" opacity=".5"/></g>`;
+seq([
+[0,(t)=>{ // крючок: лицо на морозе
+ let s=river(t,{tower:false})+person({x:540,y:1150,s:1.25,who:'minso',look:[0,-6],brow:-4,mouth:'tense',mod:{scarf:'#7A2E2E'},id:'h1'})+breath(560,1270,t);
+ s+=overlay('#0A1430',0.35)+snow(t,40);
+ const fx=`<g transform="translate(860,300) rotate(6)" opacity="${prog(t,1.6,1.9)}"><rect x="-130" y="-70" width="260" height="120" rx="18" fill="#E9F2FF" ${OL(7)}/>${txt(0,22,'−26°',{size:76,weight:900,fill:'#2E5A8C'})}</g>`;
+ return {svg:s,cam:{s:(1+0.1*(1-prog(t,0,0.2)))*lerp(1.0,1.15,t/6),fx:540,fy:1080},fixed:fx,flash:t<0.1?['#fff',0.7]:null};
+}],
+[ln(2),(t)=>t<3.0?{svg:routeMap(t,lerp(0,0.6,prog(t,0.6,2.6))),cam:{s:lerp(1.6,1.9,t/3),fx:680,fy:620}}
+ :{svg:river(t)+overlay('#0A1430',0.2),cam:{s:lerp(1.0,1.08,(t-3)/3),fx:540,fy:1200},fixed:`<g opacity="${prog(t,3.4,3.8)}"><path d="M120,560 L120,1140" stroke="#FFD36B" stroke-width="6" stroke-dasharray="14 10"/>${txt(150,860,'200 м',{size:56,weight:900,fill:'#FFD36B',anchor:'start',stroke:'#000',sw:8})}</g>`}],
+[ln(3),(t)=>{ // мама зашивает деньги
+ let s=hyesanRoom()+person({x:300,y:1150,s:1.0,who:'mom',look:[18,10],brow:4,mouth:t<3.9?(Math.sin(t*14)>0?'open':'flat'):'tense',turn:0.5,id:'m1'});
+ s+=person({x:820,y:1180,s:0.95,who:'minso',look:[-18,0],turn:-0.5,mouth:'tense',id:'m2'});
+ s+=`<g transform="translate(560,1560) rotate(-6)"><rect x="-260" y="-80" width="520" height="200" rx="30" fill="#6E7A4E" ${OL()}/><rect x="-90" y="-40" width="180" height="80" fill="#8FB07A" ${OL(5)}/>${txt(0,14,'₩ 5000',{size:32,weight:900,fill:'#2A3A1E'})}<path d="M-200,${-60} ${[...Array(12)].map((_,i)=>`l30,${i%2?-14:14}`).join(' ')}" fill="none" stroke="#E8DCC0" stroke-width="5" stroke-dasharray="${prog(t,0,3)*400} 400"/></g>`;
+ s+=overlay('#3A2A10',0.2)+glow(540,170,500,500,'gWarm',0.6);
+ return {svg:s,cam:{s:lerp(1.0,1.12,t/4.5),fx:480,fy:1200}};
+}],
+[ln(4),(t)=>{ // обещание
+ let s=hyesanRoom()+person({x:420,y:1120,s:1.25,who:'mom',look:[16,4],turn:0.4,mouth:'smile',brow:-6,id:'p1'});
+ s+=back({x:820,y:1300,s:1.05,who:'minso'});
+ s+=overlay('#3A2A10',0.2)+glow(540,170,500,500,'gWarm',0.6);
+ return {svg:s,cam:{s:lerp(1.05,1.2,t/3.6),fx:520,fy:1150}};
+}],
+[ln(5),(t)=>{ // 3:00, берег
+ let s=river(t)+back({x:540,y:1880,s:0.9,who:'minso'});
+ s+=`<g transform="translate(130,1150)"><circle r="16" fill="#FFE9A8"/></g>`;
+ s+=overlay('#0A1430',0.35);
+ return {svg:s,cam:{s:lerp(1.0,1.12,t/4.5),fx:540,fy:1300},fixed:`<g opacity="${prog(t,0.1,0.4)}" transform="translate(540,300)"><rect x="-200" y="-80" width="400" height="120" rx="20" fill="#000" opacity=".6"/>${txt(0,10,'03:00',{size:90,weight:900,fill:'#FF5A4E',family:'JetBrains Mono'})}</g>`};
+}],
+[ln(6),(t)=>{ // лёд трещит
+ const sh=t<1.2?Math.sin(t*80)*10*(1-t/1.2):0;
+ let s=river(t,{crack:prog(t,0.1,0.8)})+back({x:540,y:1500,s:0.55,who:'minso'});
+ s+=overlay('#0A1430',0.3);
+ return {svg:s,cam:{s:lerp(1.5,1.7,t/3),fx:540+sh,fy:1380+sh}};
+}],
+[ln(7),(t)=>{ // фонарь
+ let s=river(t,{tower:false})+person({x:540,y:1120,s:1.3,who:'minso',open:1.2,pupil:0.45,look:[0,0],browUp:14,mouth:'open',id:'f1'});
+ s+=overlay('#0A1430',0.45)+`<ellipse cx="540" cy="1100" rx="${520+Math.sin(t*20)*8}" ry="560" fill="url(#gWhite)" opacity=".9" style="mix-blend-mode:screen"/>`;
+ return {svg:s,cam:{s:lerp(1.05,1.35,ease(t/4.7)),fx:540,fy:1100},flash:t<0.15?['#fff',0.85]:null};
+}],
+[ln(8),(t)=>{ // свет гаснет
+ let s=river(t)+`<g transform="translate(130,1150)">${t<0.9?`<path d="M0,0 L700,${300-t*200} L700,${500-t*200}Z" fill="#FFF6D0" opacity=".6"/>`:''}</g>`;
+ s+=person({x:130,y:1000,s:0.3,who:'guard',turn:t>1?-1:0,look:[t>1?-30:20,0],capShadow:0.5,id:'g1'});
+ s+=back({x:540,y:1500,s:0.55,who:'minso'})+overlay('#0A1430',t<0.9?0.3:0.6);
+ return {svg:s,cam:{s:1.35,fx:380,fy:1250}};
+}],
+[ln(9),(t)=>{ // китайский берег, брокер
+ let s=BG('#0B1328')+stars(30,600)+`<path d="M-500,1300 L1600,1300 L1600,2600 L-500,2600Z" fill="#DDE6F2" ${OL(6)}/>`+snow(t,30);
+ s+=person({x:300,y:1200,s:0.95,who:'minso',look:[20,0],turn:0.5,mouth:'tense',id:'b1'});
+ s+=person({x:800,y:1180,s:1.0,who:'li',look:[-20,6],turn:-0.5,mouth:'smile',arm:t>2.5?'point':null,flip:false,id:'b2'});
+ const k=prog(t,2.6,4.2);
+ s+=passport(lerp(420,760,k),lerp(1500,1400,k),0.45,'',lerp(-10,8,k));
+ s+=overlay('#0A1430',0.35)+glow(800,800,400,400,'gWarm',0.4);
+ return {svg:s,cam:{s:lerp(1.0,1.15,t/5),fx:lerp(540,620,t/5),fy:1200}};
+}],
+[ln(10),(t)=>{ // клиффхэнгер
+ const G=t+ln(10);
+ if(t<2.6){let s=BG('#0B1328')+person({x:540,y:1100,s:1.7,who:'li',look:[0,6],mouth:Math.sin(t*14)>0?'smirk':'flat',brow:-8,id:'c1'})+overlay('#0A1430',0.35)+snow(t,30);
+  return {svg:s,cam:{s:lerp(1.0,1.15,t/2.6),fx:540,fy:1050}}}
+ let s=BG('#0B1328')+person({x:540,y:1100,s:1.8,who:'minso',open:1.15,pupil:0.45,browUp:16,mouth:'open',tears:true,id:'c2'})+overlay('#0A1430',0.35)+snow(t,30);
+ return {svg:s,cam:{s:lerp(1.0,1.3,ease((t-2.6)/1.5)),fx:540,fy:1050},flash:t<2.75?['#fff',0.8]:null};
+}],
+[ln(11),(t)=>({svg:titleCard(t,'СЕРИЯ 1','Её мама дойдёт? Пиши в комменты','Серия 2 — завтра'),cam:{s:lerp(1,1.04,t/6),fx:540,fy:960},noSubs:true})]
+]);
+// ---------- СУБТИТРЫ ----------
+function subsSVG(t,hideV,Y=1300){
+ const cur=SUBS.filter(x=>t>=x.s&&t<x.e&&x.v!==hideV);if(!cur.length)return '';
+ const sb=cur[cur.length-1];const k=prog(t,sb.s,sb.s+0.12);
+ const lines=wrap(sb.text,20);const blue=sb.v==='M';
+ let s=`<g transform="translate(510,${Y}) scale(${lerp(0.86,1,k)}) translate(-510,${-Y})" opacity="${k}">`;
+ lines.forEach((l,i)=>{const y=Y+i*84-(lines.length-1)*42;
+  const parts=l.split(' ');let inner='';parts.forEach((w,j)=>{const caps=/[А-ЯЁ]{2,}/.test(w.replace(/[^А-ЯЁа-яё]/g,''))&&w.replace(/[^А-ЯЁа-яё]/g,'')===w.replace(/[^А-ЯЁа-яё]/g,'').toUpperCase();
+   const col=caps?'#F2C14E':(blue?'#A9D4FF':'#FFFFFF');inner+=`<tspan fill="${col}">${esc(w)}${j<parts.length-1?' ':''}</tspan>`});
+  s+=`<text x="510" y="${y}" font-family="Inter" font-weight="900" font-size="68" text-anchor="middle" stroke="#000" stroke-width="16" paint-order="stroke" stroke-linejoin="round">${inner}</text>`});
+ return s+`</g>`;
+}
+
+const DEFS=`<defs>
+<radialGradient id="gBlue"><stop offset="0" stop-color="#9CCBFF" stop-opacity=".6"/><stop offset="1" stop-color="#9CCBFF" stop-opacity="0"/></radialGradient>
+<radialGradient id="gWarm"><stop offset="0" stop-color="#FFE08A" stop-opacity=".75"/><stop offset="1" stop-color="#FFB84A" stop-opacity="0"/></radialGradient>
+<linearGradient id="gWarmLin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD36B" stop-opacity=".8"/><stop offset="1" stop-color="#FFD36B" stop-opacity="0"/></linearGradient>
+<linearGradient id="gBlueLin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFDcff" stop-opacity=".7"/><stop offset="1" stop-color="#BFDCFF" stop-opacity="0"/></linearGradient>
+<linearGradient id="gScreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2C5A9C"/><stop offset="1" stop-color="#0F2347"/></linearGradient>
+<radialGradient id="gTeal"><stop offset="0" stop-color="#4FE3CF" stop-opacity=".55"/><stop offset="1" stop-color="#4FE3CF" stop-opacity="0"/></radialGradient>
+<radialGradient id="gWhite"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".5"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+<radialGradient id="gVig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".7"/></radialGradient>
+<filter id="red"><feColorMatrix type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/></filter>
+<filter id="cyan"><feColorMatrix type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter>
+</defs>`;
+
+window.TOTAL=50.49;
+window.draw=function(t){
+ FRAME=Math.round(t*FPS);
+ const sc=scenes.find(x=>t>=x.a&&t<x.b)||scenes[scenes.length-1];
+ const r=sc.fn(t-sc.a);const c=r.cam||{s:1,fx:540,fy:960,r:0};
+ let svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${DEFS}`;
+ svg+=`<g transform="translate(540,960) rotate(${c.r||0}) scale(${c.s}) translate(${-c.fx},${-c.fy})">${r.svg}</g>`;
+ if(r.grain)svg+=`<filter id="gr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="${FRAME%8}"/><feColorMatrix type="saturate" values="0"/></filter><rect width="${W}" height="${H}" filter="url(#gr)" opacity=".13" style="mix-blend-mode:overlay"/>`;
+ if(r.fixed)svg+=r.fixed;
+ svg+=`<rect width="${W}" height="${H}" fill="url(#gVig)" opacity="${r.sepia?1:0.7}"/>`;
+ if(r.flash)svg+=`<rect width="${W}" height="${H}" fill="${r.flash[0]}" opacity="${r.flash[1]}"/>`;
+ // переходы
+ if(window.TRANS)svg+=window.TRANS(t);
+ if(!r.noSubs)svg+=subsSVG(t,r.hideV,r.subY||1300);
+ svg+=`</svg>`;
+ document.getElementById('root').innerHTML=svg;
+};
+</script></body></html>
