@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;padding:0;background:#000;overflow:hidden}svg{display:block}</style>
+</head><body><div id="root"></div>
+<script src="subs.js"></script>
+<script>
+// «Человек, которого не существует» — серия 1. Покадровый 2D-рендер (SVG), 1080x1920.
+const W=1080,H=1920,FPS=24;
+const K='#16131b';
+const OL=(w=8)=>`stroke="${K}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
+const C={mustard:'#D9A43B',mustardD:'#B8862C',skin:'#EDC29C',skinD:'#D6A07C',hair:'#4A2E22',brow:'#3A2318',
+ jeans:'#2E4A78',tee:'#454B57',navy:'#0F1B33',navy2:'#17264A',navy3:'#22365E',warm:'#FFD36B',blue:'#8EC5FF',
+ cat:'#8E919B',catD:'#5F626C',lev:'#24427A'};
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease=t=>{t=clamp(t);return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2};
+const prog=(t,a,b)=>ease((t-a)/(b-a));
+const rnd=i=>{const x=Math.sin(i*12.9898+78.233)*43758.5453;return x-Math.floor(x)};
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+let FRAME=0;
+
+function limb(x1,y1,cx,cy,x2,y2,col,w){const d=`M${x1},${y1} Q${cx},${cy} ${x2},${y2}`;
+ return `<path d="${d}" fill="none" stroke="${K}" stroke-width="${w+16}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`}
+function wrap(str,max){const words=str.split(' ');const lines=[];let cur='';
+ for(const w of words){if((cur+' '+w).trim().length>max&&cur){lines.push(cur);cur=w}else cur=(cur+' '+w).trim()}
+ if(cur)lines.push(cur);return lines}
+function txt(x,y,s,{size=40,fill='#fff',weight=700,anchor='middle',family='Inter',stroke=null,sw=0,extra=''}={}){
+ return `<text x="${x}" y="${y}" font-family="${family}" font-weight="${weight}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" ${stroke?`stroke="${stroke}" stroke-width="${sw}" paint-order="stroke" stroke-linejoin="round"`:''} ${extra}>${esc(s)}</text>`}
+
+// ---------- ПЕРСОНАЖИ ----------
+const STUB=[];for(let i=0;i<90;i++){const a=lerp(0.12*Math.PI,0.88*Math.PI,rnd(i+1));const k=lerp(0.62,0.95,rnd(i+300));
+ const x=Math.cos(a)*150*k,y=Math.sin(a)*182*k;if(Math.abs(x)<48&&y>85&&y<130)continue;if(y<55)continue;STUB.push([x,y])}
+
+function mark(o){
+ const open=o.open??1,P=o.pupil??1,lk=o.look||[0,0],T=(o.turn||0)*38,br=o.brow||0,id=o.id||'m';
+ let s=`<g transform="translate(${o.x},${o.y}) rotate(${o.rot||0}) scale(${o.s||1})">`;
+ s+=`<path d="M-185,250 C-215,165 -120,128 0,138 C120,128 215,165 185,250 C120,290 -120,290 -185,250Z" fill="${C.mustardD}" ${OL()}/>`;
+ s+=`<path d="M-345,760 C-350,430 -272,288 -130,246 L130,246 C272,288 350,430 345,760Z" fill="${C.mustard}" ${OL()}/>`;
+ s+=`<path d="M-62,247 L0,320 L62,247Z" fill="${C.tee}" ${OL()}/>`;
+ s+=`<path d="M-160,252 C-110,305 110,305 160,252" fill="none" ${OL(7)}/>`;
+ for(const sx of [-1,1])s+=`<path d="M${sx*46},286 L${sx*52},396" stroke="${K}" stroke-width="15" stroke-linecap="round"/><path d="M${sx*46},286 L${sx*52},396" stroke="#F4E6C4" stroke-width="7" stroke-linecap="round"/>`;
+ s+=`<path d="M-160,575 L160,575" fill="none" ${OL(7)}/>`;
+ s+=`<rect x="-50" y="118" width="100" height="145" rx="24" fill="${C.skinD}" ${OL()}/>`;
+ s+=`<ellipse cx="-148" cy="12" rx="26" ry="42" fill="${C.skin}" ${OL()}/><ellipse cx="148" cy="12" rx="26" ry="42" fill="${C.skin}" ${OL()}/>`;
+ s+=`<ellipse cx="0" cy="0" rx="150" ry="182" fill="${C.skin}" ${OL()}/>`;
+ s+=`<g fill="#7A5644" opacity=".38">${STUB.map(p=>`<circle cx="${(p[0]+T*0.4).toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.2"/>`).join('')}</g>`;
+ s+=`<g transform="translate(${T},0)">`;
+ for(const sx of [-1,1]){
+  s+=`<path d="M${sx*60-34},32 Q${sx*60},48 ${sx*60+34},32" fill="none" stroke="#9C7484" stroke-width="7" stroke-linecap="round" opacity=".75"/>`;
+  const ry=Math.max(2,32*open);
+  s+=`<ellipse cx="${sx*60}" cy="-2" rx="40" ry="${ry}" fill="#fff" ${OL(6)}/>`;
+  if(open>0.25){s+=`<clipPath id="ec${sx}${id}"><ellipse cx="${sx*60}" cy="-2" rx="38" ry="${ry-2}"/></clipPath><g clip-path="url(#ec${sx}${id})"><circle cx="${sx*60+lk[0]}" cy="${-2+lk[1]}" r="${19*P}" fill="#3B2416"/><circle cx="${sx*60+lk[0]+6*P}" cy="${-9+lk[1]}" r="${Math.max(3,6*P)}" fill="#fff"/></g>`}
+  else s+=`<path d="M${sx*60-36},-2 Q${sx*60},10 ${sx*60+36},-2" fill="none" ${OL(6)}/>`;
+  s+=`<g transform="translate(${sx*62},${-62-(o.browUp||0)}) rotate(${sx*br})"><rect x="-44" y="-11" width="88" height="22" rx="11" fill="${C.brow}"/></g>`;
+ }
+ s+=`<path d="M-4,40 Q16,62 -8,72" fill="none" stroke="${K}" stroke-width="6" stroke-linecap="round"/>`;
+ const m=o.mouth||'flat';
+ if(m==='flat')s+=`<path d="M-32,114 Q0,120 32,112" fill="none" stroke="${K}" stroke-width="7" stroke-linecap="round"/>`;
+ if(m==='tense')s+=`<path d="M-30,116 L30,110" fill="none" stroke="${K}" stroke-width="7" stroke-linecap="round"/>`;
+ if(m==='open')s+=`<ellipse cx="0" cy="116" rx="17" ry="15" fill="#5A2A2A" ${OL(6)}/>`;
+ s+=`</g>`;
+ s+=`<path d="M${48+T*0.6},152 L${68+T*0.6},136" stroke="#FFF3EA" stroke-width="6" stroke-linecap="round"/>`;
+ s+=`<path d="M-162,10 C-192,-150 -100,-234 10,-226 C137,-218 194,-140 162,10 C152,-72 126,-112 80,-126 C40,-94 -40,-60 -102,-36 C-130,-24 -150,-8 -162,10Z" fill="${C.hair}" ${OL()}/>`;
+ s+=`<path d="M-30,-196 Q24,-176 46,-140 M38,-208 Q92,-184 112,-150 M-90,-170 Q-50,-150 -40,-110" fill="none" stroke="#2C1A12" stroke-width="6" stroke-linecap="round"/>`;
+ const a=o.arm;
+ if(a==='phone'){
+  s+=limb(-285,390,-255,575,-75,470,C.mustard,92);
+  s+=`<g transform="translate(-60,330) rotate(${o.phoneRot??-8})"><rect x="-64" y="-112" width="128" height="224" rx="22" fill="#1C1F27" ${OL()}/><circle cx="-30" cy="-80" r="10" fill="#444"/><circle cx="-30" cy="-50" r="7" fill="#444"/></g>`;
+  s+=`<ellipse cx="-58" cy="452" rx="50" ry="42" fill="${C.skin}" ${OL()}/><path d="M-90,430 Q-70,420 -50,428" fill="none" ${OL(5)}/>`;
+ }
+ if(a==='chin'){
+  const hx=lerp(260,92,o.armP??1),hy=lerp(700,212,o.armP??1);
+  s+=limb(290,760,300,430,hx,hy,C.mustard,92);
+  if((o.armP??1)>0.6)s+=`<g transform="translate(${hx+60},${hy+66}) rotate(-128)"><rect x="-26" y="-60" width="52" height="120" rx="12" fill="#111"/><rect x="-16" y="-24" width="32" height="48" rx="6" fill="#33404f"/></g>`;
+  s+=`<ellipse cx="${hx-18}" cy="${hy-14}" rx="46" ry="40" fill="${C.skin}" ${OL()}/><path d="M${hx-40},${hy-40} Q${hx-30},${hy-62} ${hx-10},${hy-52}" fill="none" ${OL(6)}/>`;
+ }
+ if(a==='laptop'){
+  s+=limb(-290,420,-270,620,-150,600,C.mustard,92)+limb(290,420,270,620,150,600,C.mustard,92);
+  s+=`<path d="M-280,340 L280,340 L262,660 L-262,660Z" fill="#7C8494" ${OL()}/><circle cx="0" cy="495" r="24" fill="#99A1B1" ${OL(5)}/>`;
+ }
+ s+=`</g>`;return s;
+}
+
+function cat(o){
+ const L=(o.look||0)*16,h=o.hiss||0,ta=o.tail||0,op=o.open??1;
+ let s=`<g transform="translate(${o.x},${o.y}) scale(${o.s||1})">`;
+ const td=`M90,180 C${200+ta*40},170 ${215+ta*60},${40-h*80} ${165+ta*80},${-10-h*130}`;
+ s+=`<path d="${td}" fill="none" stroke="${K}" stroke-width="46" stroke-linecap="round"/><path d="${td}" fill="none" stroke="${C.cat}" stroke-width="30" stroke-linecap="round"/>`;
+ const by=-20-h*45;
+ s+=`<path d="M-118,212 C-142,60 -82,${by} 0,${by} C82,${by} 142,60 118,212Z" fill="${C.cat}" ${OL()}/>`;
+ if(h>0)for(let i=0;i<9;i++){const a=Math.PI*(0.12+0.76*i/8);const x=-Math.cos(a)*112,y=by+70-Math.sin(a)*75;s+=`<path d="M${x-11},${y+8} L${x},${y-26*h} L${x+11},${y+8}Z" fill="${C.cat}" ${OL(5)}/>`}
+ s+=`<path d="M-62,70 Q-42,92 -62,112 M62,70 Q42,92 62,112" fill="none" stroke="${C.catD}" stroke-width="11" stroke-linecap="round"/>`;
+ s+=`<path d="M-42,60 Q0,130 42,60 Q0,95 -42,60Z" fill="#E9ECF1"/>`;
+ s+=`<ellipse cx="-46" cy="210" rx="36" ry="21" fill="#F2F4F7" ${OL()}/><ellipse cx="46" cy="210" rx="36" ry="21" fill="#F2F4F7" ${OL()}/>`;
+ s+=`<g transform="translate(${L*0.7},${by-48}) rotate(${L*0.7})">`;
+ s+=`<path d="M-82,-38 L-72,-134 L-20,-76Z" fill="${C.cat}" ${OL()}/><path d="M-68,-58 L-63,-110 L-35,-74Z" fill="#E9A3A8"/>`;
+ s+=`<path d="M82,-38 L74,-132 L60,-106 L47,-116 L20,-76Z" fill="${C.cat}" ${OL()}/>`;
+ s+=`<ellipse cx="0" cy="-8" rx="98" ry="84" fill="${C.cat}" ${OL()}/>`;
+ s+=`<path d="M-22,-86 L-15,-60 M0,-92 L0,-62 M22,-86 L15,-60" stroke="${C.catD}" stroke-width="9" stroke-linecap="round"/>`;
+ for(const sx of [-1,1]){s+=`<ellipse cx="${sx*37+L}" cy="-16" rx="23" ry="${Math.max(3,27*op)}" fill="#C8E04A" ${OL(6)}/>`;if(op>.3)s+=`<ellipse cx="${sx*37+L*1.4}" cy="-16" rx="${h>0.2?3:5}" ry="20" fill="#111"/>`}
+ s+=`<path d="M${-11+L},16 L${11+L},16 L${L},28Z" fill="#E58A93" ${OL(4)}/>`;
+ if(h>0.2)s+=`<path d="M${-32+L},36 Q${L},74 ${32+L},36Z" fill="#5A1E24" ${OL(5)}/><path d="M${-22+L},38 L${-16+L},53 L${-10+L},39Z M${10+L},39 L${16+L},53 L${22+L},38Z" fill="#fff"/>`;
+ else s+=`<path d="M${-17+L},36 Q${-8+L},44 ${L},32 Q${8+L},44 ${17+L},36" fill="none" stroke="${K}" stroke-width="5" stroke-linecap="round"/>`;
+ s+=`<path d="M-62,22 L-124,8 M-62,34 L-122,44 M62,22 L124,8 M62,34 L122,44" stroke="#E3E6EE" stroke-width="3"/>`;
+ s+=`</g></g>`;return s;
+}
+
+function toyCar(x,y,s,col,rot=0){return `<g transform="translate(${x},${y}) rotate(${rot}) scale(${s})"><path d="M-50,0 L-40,-26 L-14,-30 L0,-50 L30,-50 L42,-28 L52,-24 L54,0Z" fill="${col}" ${OL(6)}/><rect x="-4" y="-44" width="24" height="16" rx="3" fill="#CFE8FF" ${OL(4)}/><circle cx="-26" cy="4" r="14" fill="#222" ${OL(5)}/><circle cx="30" cy="4" r="14" fill="#222" ${OL(5)}/></g>`}
+
+function kid(o){
+ const T=(o.turn||0)*30,ad=o.arm||0,tee=o.tee||'#F2C443';
+ let s=`<g transform="translate(${o.x},${o.y}) scale(${o.s||1})">`;
+ s+=`<path d="M-74,168 L64,168 L74,252 L-84,252Z" fill="#3A5C8C" ${OL()}/>`;
+ s+=`<path d="M-86,246 L86,246 L96,292 L-96,292Z" fill="${C.skin}" ${OL()}/>`;
+ s+=`<path d="M-92,182 C-102,62 -72,22 0,22 C72,22 102,62 92,182Z" fill="${tee}" ${OL()}/>`;
+ const hx=lerp(122,160,ad),hy=lerp(175,265,ad);
+ s+=limb(55,62,112,120,hx,hy-12,tee,46);
+ s+=toyCar(hx+8,hy+30,0.9,'#F2C443',8);
+ s+=`<circle cx="${hx}" cy="${hy}" r="26" fill="${C.skin}" ${OL()}/>`;
+ s+=`<rect x="-26" y="-12" width="52" height="42" fill="${C.skin}" ${OL()}/>`;
+ s+=`<circle cx="0" cy="-72" r="80" fill="${C.skin}" ${OL()}/>`;
+ s+=`<g transform="translate(${T},0)"><circle cx="-26" cy="-62" r="9" fill="#2A1A10"/><circle cx="26" cy="-62" r="9" fill="#2A1A10"/><path d="M-24,-30 Q0,-8 24,-30" fill="none" stroke="${K}" stroke-width="6" stroke-linecap="round"/><circle cx="-46" cy="-38" r="11" fill="#F08A7A" opacity=".55"/><circle cx="46" cy="-38" r="11" fill="#F08A7A" opacity=".55"/></g>`;
+ s+=`<path d="M-86,-80 C-92,-176 92,-176 86,-80Z" fill="#5A3826" ${OL()}/>`;
+ s+=`</g>`;return s;
+}
+
+// детский рисунок: синий (Лев) слева, жёлтый (Марк) справа
+function stickBoy(x,y,col,s=1){return `<g transform="translate(${x},${y}) scale(${s})" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><circle cx="0" cy="-90" r="30"/><path d="M-28,-104 Q0,-136 28,-104"/><path d="M0,-60 L0,20 M0,-30 L-40,-6 M0,-30 L40,-6 M0,20 L-26,80 M0,20 L26,80"/></g>`}
+function childDrawing(o){ // x,y (center), s, cut(0..1), scribble(bool)
+ const w=600,h=440;let s=`<g transform="translate(${o.x},${o.y}) rotate(${o.rot||0}) scale(${o.s||1})">`;
+ const paper=`<rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" fill="#F3E7C4" ${OL(6)}/>`;
+ let inner='';
+ inner+=`<path d="M-290,110 Q-150,90 0,112 T290,104 L290,214 L-290,214Z" fill="#6FA8DC" opacity=".85"/>`;
+ inner+=`<path d="M-280,130 Q-200,120 -120,134 M-60,160 Q40,150 120,166 M150,190 Q220,180 280,192" stroke="#3D7BC0" stroke-width="6" fill="none"/>`;
+ inner+=`<path d="M-230,100 L160,100 L160,124 L-230,124Z" fill="#9A6234" stroke="#6B4020" stroke-width="5"/>`;
+ for(let i=0;i<6;i++)inner+=`<path d="M${-210+i*70},124 L${-210+i*70},190" stroke="#6B4020" stroke-width="8"/>`;
+ inner+=`<circle cx="220" cy="-140" r="44" fill="#F7C52E" stroke="#E89B12" stroke-width="5"/>`;
+ for(let i=0;i<10;i++){const a=i/10*Math.PI*2;inner+=`<path d="M${220+Math.cos(a)*58},${-140+Math.sin(a)*58} L${220+Math.cos(a)*80},${-140+Math.sin(a)*80}" stroke="#F7B32E" stroke-width="6" stroke-linecap="round"/>`}
+ inner+=stickBoy(-110,28,'#2B4FA0')+stickBoy(40,28,'#E9B526');
+ inner+=`<path d="M-70,8 L0,8" stroke="#888" stroke-width="7" stroke-linecap="round"/>`;
+ if(o.scribble)inner+=`<path d="M-160,-110 L-60,-90 L-170,-60 L-50,-40 L-165,-10 L-55,10 L-160,40 L-60,60 L-150,90 L-70,110" stroke="#111" stroke-width="12" fill="none" stroke-linejoin="round" opacity=".92"/>`;
+ inner+=`<g font-family="Inter" font-weight="900" font-size="40" fill="#C0392B"><text x="-250" y="-160" transform="rotate(-6 -250 -160)">МАРК</text><text x="-120" y="-168" transform="rotate(4 -120 -168)">+</text><text x="-80" y="-160" transform="rotate(-3 -80 -160)">ЛЕВ</text></g>`;
+ const cut=o.cut||0;
+ if(cut>0){
+  // правая часть остаётся; левая (с Львом и подписью) падает
+  const fall=cut;
+  s+=`<clipPath id="cR"><rect x="-20" y="${-h/2-10}" width="${w/2+40}" height="${h+20}"/></clipPath><clipPath id="cL"><rect x="${-w/2-10}" y="${-h/2-10}" width="${w/2-10}" height="${h+20}"/></clipPath>`;
+  s+=`<g clip-path="url(#cR)">${paper}${inner}<path d="M-20,${-h/2} L-20,${h/2}" stroke="${K}" stroke-width="6"/></g>`;
+  if(fall<1)s+=`<g opacity="${1-fall}" transform="translate(${-30*fall},${700*fall*fall}) rotate(${-25*fall})"><g clip-path="url(#cL)">${paper}${inner}</g></g>`;
+ } else s+=paper+inner;
+ s+=`</g>`;return s;
+}
+
+// пузырь мессенджера
+function bubble(x,y,text,{max=20,size=44,fill=C.blue,col='#0C1A30',scale=1,anchor='left'}={}){
+ const lines=wrap(text,max);const lw=Math.max(...lines.map(l=>l.length));
+ const bw=Math.min(lw*size*0.56+60,900),bh=lines.length*size*1.28+40;const bx=anchor==='left'?x:x-bw;
+ let s=`<g transform="translate(${bx},${y}) scale(${scale})" >`;
+ s+=`<rect x="0" y="0" width="${bw}" height="${bh}" rx="34" fill="${fill}" ${OL(6)}/>`;
+ lines.forEach((l,i)=>s+=txt(30,40+size*0.9+i*size*1.28-10,l,{size,fill:col,weight:600,anchor:'start'}));
+ s+=`</g>`;return {svg:s,h:bh*scale,w:bw*scale};
+}
+function avatar(x,y,r){return `<g transform="translate(${x},${y})"><circle r="${r}" fill="#F3E7C4" ${OL(5)}/><g transform="scale(${r/130})">${stickBoy(-35,60,'#2B4FA0',0.9)}${stickBoy(35,60,'#E9B526',0.9)}</g></g>`}
+
+function phoneFrame(inner,{x=540,y=930,w=820,h=1520,rot=-2}={}){
+ return `<g transform="translate(${x},${y}) rotate(${rot})"><rect x="${-w/2-26}" y="${-h/2-26}" width="${w+52}" height="${h+52}" rx="90" fill="#121419" ${OL(10)}/>
+ <clipPath id="pclip"><rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx="66"/></clipPath>
+ <g clip-path="url(#pclip)"><g transform="translate(${-w/2},${-h/2})">${inner}</g></g>
+ <rect x="-70" y="${-h/2+18}" width="140" height="38" rx="19" fill="#000"/></g>`}
+function chatScreen(w,h,items){ // items: svg strings already positioned
+ let s=`<rect width="${w}" height="${h}" fill="#0E1626"/>`;
+ s+=`<rect width="${w}" height="190" fill="#16223A"/>`;
+ s+=txt(70,60,'03:17',{size:30,weight:700,anchor:'start'});
+ s+=`<path d="M48,132 L28,112 L48,92" fill="none" stroke="${C.blue}" stroke-width="7" stroke-linecap="round"/>`;
+ s+=avatar(130,120,44);
+ s+=txt(200,118,'Лев',{size:42,weight:800,anchor:'start'})+txt(200,158,'в сети',{size:26,fill:'#7FA6D9',weight:500,anchor:'start'});
+ s+=`<g opacity=".06">${[...Array(14)].map((_,i)=>`<circle cx="${(i*137)%w}" cy="${260+(i*211)%(h-300)}" r="40" fill="#fff"/>`).join('')}</g>`;
+ return s+items.join('');
+}
+function hand(x,y,rot,watch){ // рука держит телефон снизу
+ let s=`<g transform="translate(${x},${y}) rotate(${rot})">`;
+ s+=limb(0,420,0,200,10,40,C.mustard,150);
+ if(watch)s+=`<rect x="-70" y="70" width="150" height="46" rx="12" fill="#111"/><rect x="-20" y="66" width="50" height="54" rx="8" fill="#33404f"/>`;
+ s+=`<ellipse cx="10" cy="0" rx="84" ry="72" fill="${C.skin}" ${OL()}/><path d="M60,-40 Q110,-90 90,-130 Q70,-140 50,-100 Q40,-70 30,-50" fill="${C.skin}" ${OL()}/>`;
+ s+=`</g>`;return s;
+}
+function popup(text,t0,t){ // уведомление сверху
+ if(t<t0)return '';const k=prog(t,t0,t0+0.25);const y=lerp(-260,150,k);
+ const lines=wrap(text,26);const hh=110+lines.length*52;
+ let s=`<g transform="translate(70,${y})"><rect width="940" height="${hh}" rx="44" fill="#E9F2FF" ${OL(7)}/>${avatar(80,80,46)}`;
+ s+=txt(150,76,'Лев',{size:40,weight:800,fill:'#0C1A30',anchor:'start'})+txt(880,76,'сейчас',{size:28,weight:500,fill:'#5C6B85',anchor:'end'});
+ lines.forEach((l,i)=>s+=txt(150,132+i*52,l,{size:40,weight:500,fill:'#0C1A30',anchor:'start'}));
+ return s+`</g>`;
+}
+const overlay=(col,op,mode='multiply')=>`<rect x="-3000" y="-3000" width="7000" height="8000" fill="${col}" opacity="${op}" style="mix-blend-mode:${mode}"/>`;
+const glow=(cx,cy,rx,ry,grad,op=1)=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#${grad})" opacity="${op}" style="mix-blend-mode:screen"/>`;
+
+// ---------- ФОНЫ ----------
+function room(){ // однушка ночью
+ let s=`<rect x="-400" y="-400" width="1900" height="2800" fill="#2A3B63"/>`;
+ s+=`<rect x="-400" y="1350" width="1900" height="1200" fill="#3A3346"/>`;
+ // окно и шторы
+ s+=`<rect x="600" y="180" width="380" height="520" fill="#0C1430" ${OL()}/><circle cx="880" cy="290" r="40" fill="#E8EEF8" opacity=".85"/>`;
+ s+=`<path d="M790,180 L790,700 M600,440 L980,440" stroke="${K}" stroke-width="10"/>`;
+ s+=`<path d="M560,150 Q600,420 570,740 L640,740 Q660,420 630,150Z" fill="#C46A2E" ${OL()}/><path d="M1020,150 Q980,420 1010,740 L940,740 Q920,420 950,150Z" fill="#C46A2E" ${OL()}/>`;
+ s+=`<rect x="560" y="700" width="460" height="34" fill="#E5D3B5" ${OL()}/>`;
+ for(const [px,col] of [[640,'#A0522D'],[760,'#8B4A2B'],[900,'#B5651D']]){s+=`<path d="M${px-30},700 L${px-24},640 L${px+24},640 L${px+30},700Z" fill="${col}" ${OL(6)}/>`;for(let i=0;i<4;i++){const a=-150+i*40;s+=`<ellipse cx="${px+Math.cos(a*Math.PI/180)*40}" cy="${620+Math.sin(a*Math.PI/180)*40}" rx="16" ry="40" transform="rotate(${a+90} ${px+Math.cos(a*Math.PI/180)*40} ${620+Math.sin(a*Math.PI/180)*40})" fill="#4E8A4A" ${OL(5)}/>`}}
+ // книжная полка
+ s+=`<rect x="40" y="260" width="360" height="620" fill="#6B4A30" ${OL()}/>`;
+ for(let r=0;r<4;r++){s+=`<rect x="58" y="${280+r*150}" width="324" height="130" fill="#4A3020"/>`;let x=64;for(let i=0;i<8;i++){const bw=24+rnd(r*9+i)*16,bh=80+rnd(r*7+i+3)*40;const cols=['#B5452F','#D9A43B','#3E6B8C','#6E8B3D','#8C5A9E','#C9785A'];s+=`<rect x="${x}" y="${280+r*150+130-bh}" width="${bw}" height="${bh}" fill="${cols[(r+i)%6]}" ${OL(4)}/>`;x+=bw+4;if(x>360)break}}
+ // торшер
+ s+=`<path d="M470,560 L540,560 L560,660 L450,660Z" fill="#E7C27A" ${OL()}/><path d="M505,660 L505,1350" stroke="${K}" stroke-width="10"/>`;
+ return s;
+}
+function sofa(){
+ let s=`<rect x="-200" y="1300" width="1480" height="900" rx="80" fill="#55658A" ${OL()}/>`;
+ s+=`<rect x="-200" y="1180" width="1480" height="200" rx="70" fill="#64769C" ${OL()}/>`;
+ return s;
+}
+
+// ---------- СЦЕНЫ ----------
+const scenes=[];
+function S(a,b,fn){scenes.push({a,b,fn})}
+
+// 1. Крючок: телефон на тумбочке
+S(0,2.9,(t)=>{
+ let s=`<rect x="-400" y="-400" width="1900" height="2800" fill="#121E3A"/>`;
+ s+=`<path d="M-400,1000 L1500,1000 L1500,2400 L-400,2400Z" fill="#5A3A26"/>`;
+ for(let i=0;i<9;i++)s+=`<path d="M-400,${1060+i*110} Q300,${1040+i*110+rnd(i)*30} 1500,${1070+i*110}" stroke="#46301F" stroke-width="7" fill="none"/>`;
+ s+=`<path d="M-400,1000 L1500,1000" stroke="${K}" stroke-width="10"/>`;
+ s+=`<path d="M120,820 L330,820 L310,1100 L140,1100Z" fill="#CFE3F3" opacity=".55" ${OL()}/><path d="M138,960 L312,960 L310,1100 L140,1100Z" fill="#7FB2DB" opacity=".6"/>`;
+ s+=`<g transform="translate(900,940)"><circle r="120" fill="#7A2E2E" ${OL()}/><circle r="92" fill="#F1E7D2" ${OL(6)}/><path d="M0,0 L0,-60 M0,0 L40,20" stroke="${K}" stroke-width="9" stroke-linecap="round"/><circle cx="-80" cy="-110" r="34" fill="#7A2E2E" ${OL()}/><circle cx="80" cy="-110" r="34" fill="#7A2E2E" ${OL()}/><path d="M-70,110 L-90,150 M70,110 L90,150" stroke="${K}" stroke-width="12"/></g>`;
+ s+=overlay('#0A1430',0.55);
+ const vib=(t>0.18&&t<1.1)?(rnd(FRAME)-0.5)*10:0, vib2=(t>0.18&&t<1.1)?(rnd(FRAME+7)-0.5)*6:0;
+ s+=glow(560,1350,620,760,'gBlue',0.9);
+ const k=prog(t,0.18,0.45);
+ let scr=`<rect width="460" height="860" fill="url(#gScreen)"/>`;
+ scr+=txt(230,250,'03:17',{size:150,weight:800});
+ scr+=txt(230,312,'понедельник',{size:30,weight:500,fill:'#C9DAF2'});
+ scr+=`<g transform="translate(20,${lerp(330,380,1-k)})" opacity="${k}"><rect width="420" height="200" rx="34" fill="#E9F2FF" ${OL(6)}/>${avatar(62,62,40)}`+txt(118,62,'Лев',{size:36,weight:800,fill:'#0C1A30',anchor:'start'})+txt(400,62,'сейчас',{size:24,weight:500,fill:'#5C6B85',anchor:'end'})+txt(30,130,'Ты опять оставил свет',{size:31,weight:500,fill:'#0C1A30',anchor:'start'})+txt(30,172,'в ванной.',{size:31,weight:500,fill:'#0C1A30',anchor:'start'})+`</g>`;
+ s+=`<g transform="translate(${540+vib},${1370+vib2}) rotate(-8)"><rect x="-252" y="-452" width="504" height="904" rx="64" fill="#111" ${OL(10)}/><clipPath id="sc1"><rect x="-230" y="-430" width="460" height="860" rx="48"/></clipPath><g clip-path="url(#sc1)"><g transform="translate(-230,-430)">${scr}</g></g></g>`;
+ const punch=t>0.18?1+0.1*(1-prog(t,0.18,0.32)):1;
+ return {svg:s,cam:{s:punch*(1+0.05*t/2.9),fx:540,fy:1200}};
+});
+
+// 2. Марк на диване
+S(2.9,8.9,(t)=>{
+ let s=room()+sofa();
+ s+=`<ellipse cx="420" cy="1180" rx="260" ry="120" fill="#8C9AB5" ${OL()}/>`;
+ const blink=(t>1.2&&t<1.33)||(t>3.6&&t<3.73);
+ const rise=prog(t,1.7,2.5);
+ s+=mark({x:540,y:1090-50*rise,s:1.2,rot:-6+4*rise,open:blink?0.05:0.85,look:[-8,14],brow:lerp(0,9,prog(t,2.6,3.2)),arm:'phone',id:'s2'});
+ s+=`<path d="M-200,1560 Q300,1480 700,1560 Q1000,1600 1300,1540 L1300,2200 L-200,2200Z" fill="#707A8C" ${OL()}/><path d="M100,1620 Q300,1700 480,1640 M700,1650 Q850,1720 1000,1660" stroke="#5B6474" stroke-width="10" fill="none"/>`;
+ s+=overlay('#0A1430',0.6);
+ s+=glow(500,1180-50*rise,430,480,'gBlue',0.85);
+ const fy=lerp(1100,1050,t/6);
+ return {svg:s,cam:{s:lerp(1.0,1.2,ease(t/6)),fx:lerp(540,520,t/6),fy}};
+});
+
+// 3A. Коридор: полоска света, кот смотрит на шкаф
+S(8.9,10.6,(t)=>{
+ let s=`<rect x="-400" y="-400" width="1900" height="2800" fill="#24345A"/>`;
+ s+=`<path d="M-400,-400 L1480,-400 L780,450 L300,450Z" fill="#1C2A4A"/>`;
+ s+=`<path d="M-400,2400 L300,1150 L780,1150 L1480,2400Z" fill="#3B3650"/>`;
+ for(let i=-8;i<9;i++)s+=`<path d="M${540+i*40},1150 L${540+i*220},2400" stroke="#2E2A40" stroke-width="5"/>`;
+ for(let j=0;j<6;j++){const y=1150+Math.pow(j/6,1.6)*1250;s+=`<path d="M-400,${y} L1480,${y}" stroke="#2E2A40" stroke-width="5"/>`}
+ s+=`<path d="M-400,-400 L300,450 L300,1150 L-400,2400Z" fill="#2B3C64" ${OL()}/><path d="M1480,-400 L780,450 L780,1150 L1480,2400Z" fill="#2B3C64" ${OL()}/>`;
+ s+=`<rect x="300" y="450" width="480" height="700" fill="#22314F" ${OL()}/>`;
+ s+=`<rect x="380" y="560" width="320" height="590" fill="#3A4766" ${OL()}/><circle cx="660" cy="860" r="14" fill="#C9A44A" ${OL(5)}/>`;
+ // шкаф слева
+ s+=`<path d="M20,360 L250,560 L250,1180 L20,1520Z" fill="#5B3F2A" ${OL()}/><path d="M135,458 L135,1350" stroke="${K}" stroke-width="7"/><circle cx="115" cy="900" r="10" fill="#C9A44A"/><circle cx="155" cy="890" r="10" fill="#C9A44A"/>`;
+ // вешалка справа
+ s+=`<path d="M860,560 L1040,470" stroke="${K}" stroke-width="12"/><path d="M900,560 Q860,700 880,900 L1010,860 Q1020,640 980,530Z" fill="#4E5A3A" ${OL()}/>`;
+ const cy=1460;
+ s+=cat({x:560,y:cy,s:0.85,look:-1,tail:Math.sin(t*3)*0.6,id:'c3'});
+ // ступни Марка
+ const st=prog(t,0.0,1.3);
+ for(const [i,sx] of [[0,-1],[1,1]]){const ph=Math.max(0,Math.sin((t*4+i*Math.PI)));const fy=lerp(2250,1880,st)-ph*30;s+=`<rect x="${540+sx*150-60}" y="${fy}" width="120" height="400" fill="${C.jeans}" ${OL()}/><ellipse cx="${540+sx*150}" cy="${fy}" rx="78" ry="54" fill="${C.skin}" ${OL()}/>`}
+ s+=overlay('#0A1430',0.55);
+ s+=`<rect x="380" y="1142" width="320" height="16" fill="${C.warm}"/>`;
+ s+=`<path d="M380,1158 L700,1158 L860,1480 L220,1480Z" fill="url(#gWarmLin)" style="mix-blend-mode:screen" opacity=".8"/>`;
+ s+=`<path d="M380,560 L380,1150 M700,560 L700,1150" stroke="${C.warm}" stroke-width="4" opacity=".7"/>`;
+ return {svg:s,cam:{s:lerp(1.0,1.14,ease(t/1.7)),fx:540,fy:lerp(1000,900,t/1.7)}};
+});
+
+// 3B. Ванная: свет горит, две щётки
+S(10.6,12.8,(t)=>{
+ let s=`<rect x="-400" y="-400" width="1900" height="2800" fill="#A9CDB0"/>`;
+ for(let x=-400;x<1500;x+=90)s+=`<path d="M${x},-400 L${x},2400" stroke="#86AE90" stroke-width="5"/>`;
+ for(let y=-400;y<2400;y+=90)s+=`<path d="M-400,${y} L1500,${y}" stroke="#86AE90" stroke-width="5"/>`;
+ s+=`<rect x="250" y="420" width="580" height="1600" fill="#0C1526" ${OL(10)}/>`;
+ s+=`<path d="M250,420 L120,470 L120,2000 L250,2020Z" fill="#3A4766" ${OL()}/>`;
+ const armP=prog(t,0.7,1.3);
+ s+=mark({x:540,y:1180,s:1.25,open:1.12,pupil:lerp(1,0.62,prog(t,0.2,0.5)),look:[0,0],browUp:12,mouth:'tense',arm:'chin',armP,id:'s3'});
+ // раковина и стакан
+ s+=`<ellipse cx="80" cy="1640" rx="280" ry="90" fill="#F3F6F8" ${OL()}/><path d="M-200,1640 Q-180,1900 80,1920 Q340,1900 360,1640" fill="#E3E8EC" ${OL()}/>`;
+ s+=`<g transform="translate(250,1520)"><path d="M-14,-120 L-6,-250" stroke="${K}" stroke-width="22" stroke-linecap="round"/><path d="M-14,-120 L-6,-250" stroke="#F2C443" stroke-width="12" stroke-linecap="round"/><path d="M14,-120 L30,-246" stroke="${K}" stroke-width="22" stroke-linecap="round"/><path d="M14,-120 L30,-246" stroke="${C.lev}" stroke-width="12" stroke-linecap="round"/><rect x="-16" y="-270" width="20" height="34" rx="6" fill="#fff" ${OL(4)}/><rect x="20" y="-266" width="20" height="34" rx="6" fill="#fff" ${OL(4)}/><path d="M-60,-130 L60,-130 L48,60 L-48,60Z" fill="#DDEFFF" opacity=".75" ${OL(6)}/></g>`;
+ // лампа
+ s+=`<path d="M540,-400 L540,60" stroke="${K}" stroke-width="8"/><circle cx="540" cy="100" r="44" fill="#FFF3C4" ${OL(6)}/>`;
+ s+=overlay('#FFD9A0',0.25);
+ s+=`<rect x="250" y="420" width="580" height="1600" fill="#081022" opacity=".35" style="mix-blend-mode:multiply"/>`;
+ s+=glow(540,120,420,420,'gWarm',1)+glow(540,1000,700,900,'gWarm',0.35);
+ const fl=t<0.18?(1-t/0.18)*0.7:0;
+ return {svg:s+(fl?`<rect x="-400" y="-400" width="1900" height="2800" fill="#FFF2C2" opacity="${fl}"/>`:''),cam:{s:lerp(1.15,1.0,ease(t/2.2)),fx:540,fy:1050,r:lerp(0,3,t/2.2)}};
+});
+
+// 4A. Экран: «Третья половица…»
+S(12.8,16.5,(t)=>{
+ let s=`<rect x="-400" y="-400" width="1900" height="2800" fill="#1A2238"/>`;
+ s+=glow(540,960,900,1200,'gWarm',0.5);
+ const items=[];
+ items.push(bubble(36,260,'Ты опять оставил свет в ванной.',{max:18,size:46}).svg);
+ items.push(txt(60,560,'03:17',{size:24,fill:'#7FA6D9',weight:500,anchor:'start'}));
+ if(t<0.22){items.push(`<g transform="translate(36,600)"><rect width="170" height="90" rx="40" fill="${C.blue}" ${OL(6)}/>${[0,1,2].map(i=>`<circle cx="${50+i*36}" cy="45" r="${10+4*Math.sin(t*20+i)}" fill="#0C1A30"/>`).join('')}</g>`)}
+ else{const k=prog(t,0.22,0.4);items.push(`<g transform="translate(36,600) scale(${lerp(0.6,1,k)})" opacity="${k}">${bubble(0,0,'Третья половица. Жёлтая машинка. Ты обещал никому не говорить.',{max:18,size:46}).svg}</g>`)}
+ s+=phoneFrame(chatScreen(820,1520,items),{x:540+Math.sin(t*2.1)*4,y:900+Math.cos(t*1.7)*4,rot:-2});
+ s+=hand(260,1700,18,false);
+ s+=overlay('#0A1430',0.15);
+ return {svg:s,cam:{s:lerp(1,1.08,t/3.7),fx:520,fy:900}};
+});
+
+// 4B. Реакция Марка крупно
+S(16.5,20.1,(t)=>{
+ let s=`<rect x="-400" y="-400" width="940" height="2800" fill="#7A5A2A"/><rect x="540" y="-400" width="960" height="2800" fill="#16264A"/>`;
+ s+=mark({x:540,y:1120,s:2.25,open:1.1,pupil:lerp(1,0.55,prog(t,0.3,0.6)),look:[0,16],browUp:lerp(0,14,prog(t,0.3,0.8)),mouth:t>1.1?'open':'tense',id:'s4'});
+ s+=`<rect x="540" y="-400" width="1000" height="2800" fill="#0A1636" opacity=".45" style="mix-blend-mode:multiply"/>`;
+ s+=`<rect x="-400" y="-400" width="940" height="2800" fill="#FFC86B" opacity=".18" style="mix-blend-mode:screen"/>`;
+ s+=glow(540,1300,500,500,'gBlue',0.5);
+ const sh=t>3.0?(rnd(FRAME)-0.5)*4:0;
+ return {svg:s,cam:{s:lerp(1,1.28,ease(t/3.6)),fx:540+sh,fy:lerp(1120,1080,t/3.6)}};
+});
+
+// 5. Флешбэк: дача, 2005
+S(20.1,27.5,(t)=>{
+ const G=t+20.1;
+ let s=`<g id="fb"><rect x="-400" y="-400" width="1900" height="1400" fill="#C98A4B"/>`;
+ for(let y=-380;y<1000;y+=70)s+=`<path d="M-400,${y} L1500,${y}" stroke="#A86E37" stroke-width="7"/>`;
+ s+=`<rect x="620" y="160" width="320" height="380" fill="#FFF0C2" ${OL()}/><path d="M780,160 L780,540 M620,350 L940,350" stroke="${K}" stroke-width="10"/>`;
+ s+=`<rect x="-400" y="980" width="1900" height="1500" fill="#B9793F"/>`;
+ for(let i=0;i<9;i++){const y=980+i*120;s+=`<rect x="-400" y="${y}" width="1900" height="120" fill="${i%2?'#C4874A':'#B57640'}" stroke="${K}" stroke-width="6"/>`}
+ // третья половица (снизу) поднята
+ const y3=980+5*120;
+ s+=`<rect x="380" y="${y3}" width="560" height="120" fill="#2A1A0E" ${OL(6)}/>`;
+ s+=toyCar(620,y3+92,0.9,'#F2C443',4);
+ s+=`<g transform="translate(940,${y3+120}) rotate(-28)"><rect x="-560" y="-120" width="560" height="120" fill="#C98E50" ${OL(6)}/></g>`;
+ // коврик и кровать
+ s+=`<ellipse cx="80" cy="1780" rx="330" ry="110" fill="#B04A3A" ${OL()}/><ellipse cx="80" cy="1780" rx="250" ry="70" fill="none" stroke="#E2B04A" stroke-width="10"/>`;
+ s+=`<path d="M-200,620 L-200,1080 M220,700 L220,1080 M-200,780 L220,780 M-200,860 L220,860" stroke="#3E3E46" stroke-width="16"/>`;
+ // мальчик
+ const turn=prog(G,24.55,24.95);
+ s+=kid({x:430,y:1300,s:1.45,arm:prog(t,0.2,1.2),turn,id:'k'});
+ // вторая рука (Лев) — до глитча
+ const handIn=prog(G,20.6,21.3);
+ if(G<24.25){s+=limb(1300,1520,1120,1430,lerp(1160,880,handIn),1440,C.lev,70);s+=toyCar(lerp(1120,840,handIn),1405,0.85,'#2B4FA0',-6);s+=`<circle cx="${lerp(1160,880,handIn)}" cy="1440" r="36" fill="${C.skin}" ${OL()}/>`}
+ // пыль
+ for(let i=0;i<40;i++){const x=(rnd(i)*1080+t*20*(rnd(i+5)-0.3))%1080,y=(rnd(i+9)*1300+t*15)%1300+200;s+=`<circle cx="${x}" cy="${y}" r="${3+rnd(i+2)*4}" fill="#FFF3C8" opacity="${0.5+0.4*Math.sin(t*2+i)}"/>`}
+ s+=`<path d="M620,160 L940,160 L700,1900 L-100,1900Z" fill="#FFE9B8" opacity=".22" style="mix-blend-mode:screen"/>`;
+ s+=overlay('#D79A55',0.28);
+ s+=`</g>`;
+ // глитч
+ if(G>=24.1&&G<24.35){
+  let g='';for(let i=0;i<7;i++){const y=rnd(FRAME*7+i)*1800,h=40+rnd(FRAME+i*3)*160,dx=(rnd(FRAME*3+i)-0.5)*120;g+=`<clipPath id="gb${i}"><rect x="-400" y="${y}" width="1900" height="${h}"/></clipPath><use href="#fb" clip-path="url(#gb${i})" transform="translate(${dx},0)"/>`}
+  s+=g+`<use href="#fb" transform="translate(14,0)" opacity=".5" style="mix-blend-mode:screen" filter="url(#red)"/><use href="#fb" transform="translate(-14,0)" opacity=".5" style="mix-blend-mode:screen" filter="url(#cyan)"/>`;
+ }
+ return {svg:s,cam:{s:1.08,fx:540,fy:lerp(820,1120,prog(t,0,3.2))},flash:t<0.3?['#FFB86B',(1-t/0.3)*0.8]:null,grain:true,sepia:true};
+});
+
+// 6A. Марк с ноутбуком
+S(27.5,33.5,(t)=>{
+ const G=t+27.5;
+ let s=room()+sofa();
+ s+=mark({x:540,y:1020,s:1.2,open:(t>2.2&&t<2.33)?0.05:0.9,look:[0,20],brow:7,mouth:'tense',arm:'laptop',id:'s6'});
+ s+=`<path d="M-200,1640 Q300,1580 700,1640 Q1000,1680 1300,1620 L1300,2200 L-200,2200Z" fill="#707A8C" ${OL()}/>`;
+ s+=`<g transform="translate(230,1700) rotate(-10)"><rect x="-80" y="-55" width="160" height="110" rx="10" fill="#fff" ${OL(6)}/><rect x="-80" y="-55" width="160" height="30" fill="#2E5FA8"/>${txt(0,30,'АРХИВ',{size:28,weight:800,fill:'#16223A'})}<path d="M0,-55 L-60,-200 M0,-55 L60,-200" stroke="#2E5FA8" stroke-width="8"/></g>`;
+ s+=`<g transform="translate(860,1730) rotate(14)"><rect x="-60" y="-110" width="120" height="220" rx="20" fill="#111" ${OL(6)}/><rect x="-48" y="-96" width="96" height="192" rx="12" fill="#8EC5FF"/></g>`;
+ s+=overlay('#0A1430',0.6);
+ s+=glow(540,1050,430,500,'gBlue',0.95)+glow(860,1730,220,220,'gBlue',0.7);
+ return {svg:s,fixed:popup('Лев Ветров. Проверь. Меня нет.',27.6,G),cam:{s:1.12,fx:lerp(470,610,ease(t/6)),fy:1100}};
+});
+
+// 6B. База архива: «ЗАПИСЕЙ НЕ НАЙДЕНО»
+S(33.5,37.1,(t)=>{
+ const G=t+33.5;
+ let s=`<rect x="-400" y="-400" width="1900" height="2800" fill="#0B1222"/>`;
+ s+=`<rect x="40" y="260" width="1000" height="1400" rx="30" fill="#2A2F3A" ${OL(10)}/><rect x="80" y="300" width="920" height="1320" fill="#D8DEE6" ${OL(6)}/>`;
+ s+=`<rect x="80" y="300" width="920" height="150" fill="#33507E"/>`+txt(540,360,'ГОРОДСКОЙ АРХИВ',{size:44,weight:800})+txt(540,415,'поиск по актовым записям о рождении',{size:30,weight:500,fill:'#C9DAF2'});
+ s+=txt(130,540,'ФИО:',{size:38,weight:700,fill:'#2A3346',anchor:'start'});
+ s+=`<rect x="130" y="570" width="820" height="100" rx="14" fill="#fff" ${OL(6)}/>`;
+ const full='Ветров Лев Олегович';const n=Math.floor(clamp(t/1.0)*full.length);
+ s+=txt(160,638,full.slice(0,n)+((FRAME%12<6&&t<1.3)?'|':''),{size:44,weight:600,fill:'#16223A',anchor:'start'});
+ s+=txt(130,740,'Год рождения:',{size:38,weight:700,fill:'#2A3346',anchor:'start'})+`<rect x="130" y="770" width="300" height="100" rx="14" fill="#fff" ${OL(6)}/>`+txt(160,838,'1998',{size:44,weight:600,fill:'#16223A',anchor:'start'});
+ const pressed=t>1.15&&t<1.35;
+ s+=`<rect x="640" y="${770+(pressed?6:0)}" width="310" height="100" rx="18" fill="${pressed?'#1F3A66':'#2E5FA8'}" ${OL(6)}/>`+txt(795,838+(pressed?6:0),'НАЙТИ',{size:44,weight:800});
+ if(t>1.3&&t<2.3)s+=[0,1,2].map(i=>`<circle cx="${480+i*60}" cy="1100" r="${14+8*Math.max(0,Math.sin(t*10-i))}" fill="#33507E"/>`).join('');
+ if(t>=2.3){s+=txt(540,940,'Найдено записей: 0',{size:40,weight:600,fill:'#5A6478'});
+  const k=prog(t,2.3,2.42);s+=`<g transform="translate(540,1120) rotate(-8) scale(${lerp(1.6,1,k)})" opacity="${k}"><rect x="-420" y="-110" width="840" height="220" rx="18" fill="none" stroke="#C62828" stroke-width="16"/><rect x="-396" y="-86" width="792" height="172" rx="10" fill="none" stroke="#C62828" stroke-width="6"/>${txt(0,-10,'ЗАПИСЕЙ',{size:84,weight:900,fill:'#C62828'})}${txt(0,72,'НЕ НАЙДЕНО',{size:84,weight:900,fill:'#C62828'})}</g>`}
+ s+=glow(540,960,800,1100,'gBlue',0.25);
+ const sh=(t>2.3&&t<2.6)?(rnd(FRAME)-0.5)*24:0;
+ return {svg:s,cam:{s:lerp(1.02,1.1,t/3.6),fx:540+sh,fy:lerp(700,1000,prog(t,1.2,2.3))+sh}};
+});
+
+// 7A. Фото рисунка
+S(37.1,41.5,(t)=>{
+ let s=`<rect x="-400" y="-400" width="1900" height="2800" fill="#121A2E"/>`;
+ const items=[];
+ items.push(`<g transform="translate(36,240)"><rect width="680" height="520" rx="34" fill="${C.blue}" ${OL(6)}/>${childDrawing({x:340,y:260,s:1.03,scribble:true})}</g>`);
+ const k=prog(t,0.1,0.3);
+ items.push(`<g opacity="${k}">${bubble(36,800,'Спроси маму, почему меня зачеркнули.',{max:17,size:48}).svg}</g>`);
+ s+=phoneFrame(chatScreen(820,1520,items),{x:540,y:930,rot:-1});
+ s+=hand(860,1760,-20,true);
+ s+=overlay('#0A1430',0.12);
+ return {svg:s,cam:{s:lerp(1.0,1.2,ease(t/4.4)),fx:lerp(540,400,ease(t/4.4)),fy:lerp(930,700,ease(t/4.4))},hideV:'M'};
+});
+
+// 7B. Холодильник у мамы
+S(41.5,46.2,(t)=>{
+ let s=`<rect x="-400" y="-400" width="1900" height="2800" fill="#F3E3A2"/>`;
+ for(let i=0;i<40;i++){const x=-300+(i%8)*200+((Math.floor(i/8)%2)*100),y=-300+Math.floor(i/8)*420;s+=`<g transform="translate(${x},${y}) rotate(${-20+rnd(i)*40})"><ellipse rx="46" ry="32" fill="#F7D13C" ${OL(5)}/><ellipse cx="44" cy="-26" rx="22" ry="10" fill="#6FA34A" ${OL(4)}/></g>`}
+ s+=`<rect x="180" y="200" width="720" height="2000" rx="60" fill="#F4F1E8" ${OL(10)}/><path d="M180,820 L900,820" stroke="${K}" stroke-width="8"/><rect x="820" y="420" width="34" height="300" rx="17" fill="#C9CCD2" ${OL(6)}/><rect x="820" y="900" width="34" height="400" rx="17" fill="#C9CCD2" ${OL(6)}/>`;
+ const mags=[[260,300,'#E35D5B'],[760,330,'#4C8BD6'],[300,1500,'#5DB36B'],[720,1600,'#B56BD6']];
+ for(const [x,y,c] of mags)s+=`<circle cx="${x}" cy="${y}" r="34" fill="${c}" ${OL(6)}/>`;
+ s+=`<rect x="560" y="1250" width="220" height="140" fill="#fff" ${OL(5)}/>`+txt(670,1310,'Список:',{size:26,weight:700,fill:'#333'})+txt(670,1350,'хлеб, молоко',{size:22,weight:500,fill:'#555'});
+ const cut=prog(t,0.55,1.4);
+ s+=childDrawing({x:540,y:780,s:1.0,rot:-2,cut:Math.max(0.0001,cut),scribble:false});
+ s+=`<g transform="translate(740,580) rotate(15)"><ellipse rx="52" ry="38" fill="#F7D13C" ${OL(6)}/><ellipse cx="48" cy="-30" rx="24" ry="11" fill="#6FA34A" ${OL(5)}/></g>`;
+ s+=overlay('#D79A55',0.18);
+ return {svg:s,cam:{s:lerp(1.45,1.0,ease(t/4.7)),fx:lerp(600,540,t/4.7),fy:lerp(780,900,ease(t/4.7))},grain:true,flash:t<0.15?['#FFFFFF',(1-t/0.15)*0.6]:null};
+});
+
+// 8A. Входная дверь, цепочка, шкаф приоткрыт
+S(46.2,50.6,(t)=>{
+ const G=t+46.2;
+ let s=`<rect x="-400" y="-400" width="1900" height="2800" fill="#22325A"/>`;
+ s+=`<rect x="-400" y="1720" width="1900" height="800" fill="#3B3650"/>`;
+ s+=`<rect x="230" y="260" width="620" height="1470" fill="#3A2A2A" ${OL(10)}/>`;
+ s+=`<rect x="270" y="300" width="540" height="1420" fill="#6B2F2C" ${OL()}/>`;
+ for(let i=0;i<7;i++)for(let j=0;j<5;j++){const x=290+j*130,y=330+i*200;s+=`<path d="M${x},${y+100} L${x+65},${y} L${x+130},${y+100} L${x+65},${y+200}Z" fill="none" stroke="#4E1F1D" stroke-width="5"/><circle cx="${x+65}" cy="${y+100}" r="8" fill="#C9A44A"/>`}
+ s+=`<rect x="730" y="900" width="60" height="140" rx="12" fill="#C9A44A" ${OL(6)}/><circle cx="760" cy="1100" r="18" fill="#C9A44A" ${OL(5)}/>`;
+ // цепочка: висит с косяка и качается
+ const ang=28*Math.exp(-0.55*t)*Math.cos(2*Math.PI*1.1*t);
+ s+=`<rect x="830" y="760" width="40" height="70" rx="8" fill="#B8A15A" ${OL(5)}/>`;
+ s+=`<g transform="translate(850,800) rotate(${ang})">`;for(let i=0;i<9;i++)s+=`<ellipse cx="0" cy="${i*26+14}" rx="${i%2?6:11}" ry="15" fill="none" stroke="${K}" stroke-width="10"/><ellipse cx="0" cy="${i*26+14}" rx="${i%2?6:11}" ry="15" fill="none" stroke="#D9C27A" stroke-width="5"/>`;s+=`<circle cx="0" cy="252" r="16" fill="#D9C27A" ${OL(5)}/></g>`;
+ // шкаф
+ s+=`<rect x="-300" y="180" width="480" height="1600" fill="#5B3F2A" ${OL()}/><path d="M-60,180 L-60,1780" stroke="${K}" stroke-width="7"/>`;
+ s+=`<path d="M180,190 L150,190 L150,1770 L180,1770Z" fill="#000"/><path d="M180,180 L240,200 L240,1760 L180,1780Z" fill="#6E4C33" ${OL()}/>`;
+ s+=cat({x:560,y:1560,s:0.8,look:0.4,hiss:prog(t,0.3,0.6),tail:Math.sin(t*14)*0.3,id:'c8'});
+ s+=overlay('#0A1430',0.55);
+ s+=`<rect x="270" y="1718" width="540" height="12" fill="#CFE4FF"/><path d="M270,1730 L810,1730 L900,1900 L180,1900Z" fill="url(#gBlueLin)" style="mix-blend-mode:screen" opacity=".7"/>`;
+ const fx=t<2.2?lerp(540,800,ease(t/2.2)):lerp(800,200,prog(t,2.6,4.2)), fy=t<2.2?lerp(1100,950,ease(t/2.2)):lerp(950,1000,prog(t,2.6,4.2));
+ return {svg:s,fixed:popup('Не закрывай на цепочку. Мне неудобно выходить.',46.3,G),cam:{s:t<2.2?lerp(1,1.25,ease(t/2.2)):1.25,fx,fy},flash:t<0.1?['#FFFFFF',0.5]:null};
+});
+
+// 8B. Марк у стены, шкаф за спиной
+S(50.6,53.6,(t)=>{
+ const dz=lerp(1,1.3,ease(t/3));
+ let bg=`<rect x="-600" y="-600" width="2300" height="3200" fill="#22325A"/>`;
+ bg+=`<rect x="-200" y="160" width="520" height="1700" fill="#5B3F2A" ${OL()}/><path d="M60,160 L60,1860" stroke="${K}" stroke-width="7"/>`;
+ bg+=`<path d="M320,170 L280,170 L280,1850 L320,1860Z" fill="#000"/><path d="M320,160 L390,185 L390,1830 L320,1860Z" fill="#6E4C33" ${OL()}/>`;
+ bg+=`<rect x="-600" y="1860" width="2300" height="800" fill="#3B3650"/>`;
+ let s=`<g transform="translate(300,1000) scale(${dz}) translate(-300,-1000)">${bg}</g>`;
+ const turn=-prog(t,1.2,1.9);
+ s+=mark({x:680,y:1120,s:1.3,open:1.05,pupil:0.7,look:[lerp(-6,-26,-turn),lerp(14,0,-turn)],turn,browUp:10,mouth:'tense',arm:'phone',id:'s8'});
+ s+=overlay('#0A1430',0.6);
+ s+=glow(640,1180,430,480,'gBlue',0.9);
+ return {svg:s,cam:{s:lerp(1,1.12,ease(t/3)),fx:lerp(600,480,ease(t/3)),fy:1050}};
+});
+
+// 9. Титр
+S(53.6,58.2,(t)=>{
+ let s=`<rect x="-400" y="-400" width="1900" height="2800" fill="#050508"/>`;
+ const rev=prog(t,0.1,1.8);
+ const title=`<g font-family="Inter" font-weight="900" font-size="100" fill="#F4F1E8" text-anchor="middle" stroke="${K}" stroke-width="4">
+ <text x="540" y="600" transform="rotate(-2 540 600)">ЧЕЛОВЕК,</text><text x="540" y="740" transform="rotate(1 540 740)">КОТОРОГО</text><text x="540" y="880" transform="rotate(-1 540 880)">НЕ СУЩЕСТВУЕТ</text></g>`;
+ s+=`<clipPath id="rv"><rect x="0" y="400" width="${1080*rev}" height="600"/></clipPath><g clip-path="url(#rv)">${title}</g>`;
+ if(t>2.0&&t<2.18)s+=`<g transform="translate(16,-6)" opacity=".55">${title}</g>`;
+ const k=prog(t,1.4,2.0);
+ s+=`<g opacity="${k}">${stickBoy(470,1140,'#2B4FA0',1.1)}${stickBoy(610,1140,'#E9B526',1.1)}<path d="M430,1000 L520,1020 L430,1050 L520,1070 L430,1100 L515,1120" stroke="#2B4FA0" stroke-width="10" fill="none" opacity=".9"/></g>`;
+ s+=`<g opacity="${prog(t,1.8,2.3)}">${txt(540,1300,'СЕРИЯ 1',{size:64,weight:900,fill:C.mustard})}</g>`;
+ s+=`<g opacity="${prog(t,2.4,2.9)}">${txt(540,1430,'Кто такой Лев? Версии — в комменты',{size:44,weight:700})}${txt(540,1500,'Серия 2 — завтра',{size:40,weight:600,fill:'#9AA3B5'})}</g>`;
+ const fo=t>4.0?prog(t,4.0,4.6):0;
+ return {svg:s+(fo?`<rect x="-400" y="-400" width="1900" height="2800" fill="#000" opacity="${fo}"/>`:''),cam:{s:lerp(1,1.05,t/4.6),fx:540,fy:960},noSubs:true};
+});
+
+// ---------- СУБТИТРЫ ----------
+function subsSVG(t,hideV){
+ const cur=SUBS.filter(x=>t>=x.s&&t<x.e&&x.v!==hideV);if(!cur.length)return '';
+ const sb=cur[cur.length-1];const k=prog(t,sb.s,sb.s+0.12);
+ const lines=wrap(sb.text,20);const blue=sb.v==='M';
+ let s=`<g transform="translate(510,1300) scale(${lerp(0.86,1,k)}) translate(-510,-1300)" opacity="${k}">`;
+ lines.forEach((l,i)=>{const y=1300+i*84-(lines.length-1)*42;
+  const parts=l.split(' ');let inner='';parts.forEach((w,j)=>{const caps=/[А-ЯЁ]{3,}/.test(w.replace(/[^А-ЯЁа-яё]/g,''))&&w.replace(/[^А-ЯЁа-яё]/g,'')===w.replace(/[^А-ЯЁа-яё]/g,'').toUpperCase();
+   const col=caps?'#F2C14E':(blue?'#A9D4FF':'#FFFFFF');inner+=`<tspan fill="${col}">${esc(w)}${j<parts.length-1?' ':''}</tspan>`});
+  s+=`<text x="510" y="${y}" font-family="Inter" font-weight="900" font-size="68" text-anchor="middle" stroke="#000" stroke-width="16" paint-order="stroke" stroke-linejoin="round">${inner}</text>`});
+ return s+`</g>`;
+}
+
+const DEFS=`<defs>
+<radialGradient id="gBlue"><stop offset="0" stop-color="#9CCBFF" stop-opacity=".6"/><stop offset="1" stop-color="#9CCBFF" stop-opacity="0"/></radialGradient>
+<radialGradient id="gWarm"><stop offset="0" stop-color="#FFE08A" stop-opacity=".75"/><stop offset="1" stop-color="#FFB84A" stop-opacity="0"/></radialGradient>
+<linearGradient id="gWarmLin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD36B" stop-opacity=".8"/><stop offset="1" stop-color="#FFD36B" stop-opacity="0"/></linearGradient>
+<linearGradient id="gBlueLin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFDcff" stop-opacity=".7"/><stop offset="1" stop-color="#BFDCFF" stop-opacity="0"/></linearGradient>
+<linearGradient id="gScreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2C5A9C"/><stop offset="1" stop-color="#0F2347"/></linearGradient>
+<radialGradient id="gVig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".7"/></radialGradient>
+<filter id="red"><feColorMatrix type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/></filter>
+<filter id="cyan"><feColorMatrix type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter>
+</defs>`;
+
+window.TOTAL=58.2;
+window.draw=function(t){
+ FRAME=Math.round(t*FPS);
+ const sc=scenes.find(x=>t>=x.a&&t<x.b)||scenes[scenes.length-1];
+ const r=sc.fn(t-sc.a);const c=r.cam||{s:1,fx:540,fy:960,r:0};
+ let svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${DEFS}`;
+ svg+=`<g transform="translate(540,960) rotate(${c.r||0}) scale(${c.s}) translate(${-c.fx},${-c.fy})">${r.svg}</g>`;
+ if(r.grain)svg+=`<filter id="gr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="${FRAME%8}"/><feColorMatrix type="saturate" values="0"/></filter><rect width="${W}" height="${H}" filter="url(#gr)" opacity=".13" style="mix-blend-mode:overlay"/>`;
+ if(r.fixed)svg+=r.fixed;
+ svg+=`<rect width="${W}" height="${H}" fill="url(#gVig)" opacity="${r.sepia?1:0.7}"/>`;
+ if(r.flash)svg+=`<rect width="${W}" height="${H}" fill="${r.flash[0]}" opacity="${r.flash[1]}"/>`;
+ // переходы
+ if(t>=2.9&&t<2.98)svg+=`<rect width="${W}" height="${H}" fill="#fff" opacity=".85"/>`;
+ if(t>=45.95&&t<46.2)svg+=`<rect width="${W}" height="${H}" fill="#000"/>`;
+ if(!r.noSubs)svg+=subsSVG(t,r.hideV);
+ svg+=`</svg>`;
+ document.getElementById('root').innerHTML=svg;
+};
+</script></body></html>
