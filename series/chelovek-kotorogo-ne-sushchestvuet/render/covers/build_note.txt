@@ -1,0 +1,1 @@
+scene.html = shared/_head.html + shared/chars.js + helpers from ep3/_scenes.js + covers/_scenes.js + shared/_tail.html; render: node shot.js <out_dir>
