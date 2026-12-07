@@ -1,0 +1,44 @@
+// ---------- СУБТИТРЫ ----------
+function subsSVG(t,hideV,Y=1300){
+ const cur=SUBS.filter(x=>t>=x.s&&t<x.e&&x.v!==hideV);if(!cur.length)return '';
+ const sb=cur[cur.length-1];const k=prog(t,sb.s,sb.s+0.12);
+ const lines=wrap(sb.text,20);const blue=sb.v==='M';
+ let s=`<g transform="translate(510,${Y}) scale(${lerp(0.86,1,k)}) translate(-510,${-Y})" opacity="${k}">`;
+ lines.forEach((l,i)=>{const y=Y+i*84-(lines.length-1)*42;
+  const parts=l.split(' ');let inner='';parts.forEach((w,j)=>{const caps=/[А-ЯЁ]{2,}/.test(w.replace(/[^А-ЯЁа-яё]/g,''))&&w.replace(/[^А-ЯЁа-яё]/g,'')===w.replace(/[^А-ЯЁа-яё]/g,'').toUpperCase();
+   const col=caps?'#F2C14E':(blue?'#A9D4FF':'#FFFFFF');inner+=`<tspan fill="${col}">${esc(w)}${j<parts.length-1?' ':''}</tspan>`});
+  s+=`<text x="510" y="${y}" font-family="Inter" font-weight="900" font-size="68" text-anchor="middle" stroke="#000" stroke-width="16" paint-order="stroke" stroke-linejoin="round">${inner}</text>`});
+ return s+`</g>`;
+}
+
+const DEFS=`<defs>
+<radialGradient id="gBlue"><stop offset="0" stop-color="#9CCBFF" stop-opacity=".6"/><stop offset="1" stop-color="#9CCBFF" stop-opacity="0"/></radialGradient>
+<radialGradient id="gWarm"><stop offset="0" stop-color="#FFE08A" stop-opacity=".75"/><stop offset="1" stop-color="#FFB84A" stop-opacity="0"/></radialGradient>
+<linearGradient id="gWarmLin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD36B" stop-opacity=".8"/><stop offset="1" stop-color="#FFD36B" stop-opacity="0"/></linearGradient>
+<linearGradient id="gBlueLin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFDcff" stop-opacity=".7"/><stop offset="1" stop-color="#BFDCFF" stop-opacity="0"/></linearGradient>
+<linearGradient id="gScreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2C5A9C"/><stop offset="1" stop-color="#0F2347"/></linearGradient>
+<radialGradient id="gTeal"><stop offset="0" stop-color="#4FE3CF" stop-opacity=".55"/><stop offset="1" stop-color="#4FE3CF" stop-opacity="0"/></radialGradient>
+<radialGradient id="gWhite"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".5"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+<radialGradient id="gVig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".7"/></radialGradient>
+<filter id="red"><feColorMatrix type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/></filter>
+<filter id="cyan"><feColorMatrix type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter>
+</defs>`;
+
+window.TOTAL=58.2;
+window.draw=function(t){
+ FRAME=Math.round(t*FPS);
+ const sc=scenes.find(x=>t>=x.a&&t<x.b)||scenes[scenes.length-1];
+ const r=sc.fn(t-sc.a);const c=r.cam||{s:1,fx:540,fy:960,r:0};
+ let svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${DEFS}`;
+ svg+=`<g transform="translate(540,960) rotate(${c.r||0}) scale(${c.s}) translate(${-c.fx},${-c.fy})">${r.svg}</g>`;
+ if(r.grain)svg+=`<filter id="gr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="${FRAME%8}"/><feColorMatrix type="saturate" values="0"/></filter><rect width="${W}" height="${H}" filter="url(#gr)" opacity=".13" style="mix-blend-mode:overlay"/>`;
+ if(r.fixed)svg+=r.fixed;
+ svg+=`<rect width="${W}" height="${H}" fill="url(#gVig)" opacity="${r.sepia?1:0.7}"/>`;
+ if(r.flash)svg+=`<rect width="${W}" height="${H}" fill="${r.flash[0]}" opacity="${r.flash[1]}"/>`;
+ // переходы
+ if(window.TRANS)svg+=window.TRANS(t);
+ if(!r.noSubs)svg+=subsSVG(t,r.hideV,r.subY||1300);
+ svg+=`</svg>`;
+ document.getElementById('root').innerHTML=svg;
+};
+</script></body></html>

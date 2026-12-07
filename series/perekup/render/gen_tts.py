@@ -1,0 +1,14 @@
+import json, urllib.request, os, sys
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from lines import EP
+V={"N":"JBFqnCBsd6RMkjVDRZzb","SELLER":"cjVigY5qzO86Huf0OWal","BUYER":"IKne3meq5aSn9XLyUdCD"}
+def st(s,sty,sp):return {"stability":s,"similarity_boost":0.8,"style":sty,"use_speaker_boost":True,"speed":sp}
+SET={"N":st(.4,.45,1.1),"SELLER":st(.3,.65,1.05),"BUYER":st(.35,.55,1.0)}
+for ep,segs in EP.items():
+  d=f"/tmp/claude-0/s/409969616839/scratchpad/pk/ep{ep}";os.makedirs(d,exist_ok=True)
+  for i,(v,t) in enumerate(segs,1):
+    p=f"{d}/{i:02d}_{v}.mp3"
+    if os.path.exists(p):continue
+    body=json.dumps({"text":t,"model_id":"eleven_multilingual_v2","voice_settings":SET[v]}).encode()
+    req=urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{V[v]}?output_format=mp3_44100_128",data=body,headers={"xi-api-key":"proxy-injected","Content-Type":"application/json"})
+    open(p,"wb").write(urllib.request.urlopen(req).read())
+  print("ep",ep,"ok")
