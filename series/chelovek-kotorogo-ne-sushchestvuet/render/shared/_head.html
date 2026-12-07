@@ -33,16 +33,17 @@ const STUB=[];for(let i=0;i<90;i++){const a=lerp(0.12*Math.PI,0.88*Math.PI,rnd(i
 function mark(o){
  const open=o.open??1,P=o.pupil??1,lk=o.look||[0,0],T=(o.turn||0)*38,br=o.brow||0,id=o.id||'m';
  let s=`<g transform="translate(${o.x},${o.y}) rotate(${o.rot||0}) scale(${o.s||1})">`;
- s+=`<path d="M-185,250 C-215,165 -120,128 0,138 C120,128 215,165 185,250 C120,290 -120,290 -185,250Z" fill="${C.mustardD}" ${OL()}/>`;
- s+=`<path d="M-345,760 C-350,430 -272,288 -130,246 L130,246 C272,288 350,430 345,760Z" fill="${C.mustard}" ${OL()}/>`;
- s+=`<path d="M-62,247 L0,320 L62,247Z" fill="${C.tee}" ${OL()}/>`;
+ const BODY=o.lev?'#2B2E35':C.mustard;
+ s+=`<path d="M-185,250 C-215,165 -120,128 0,138 C120,128 215,165 185,250 C120,290 -120,290 -185,250Z" fill="${o.lev?'#1F2228':C.mustardD}" ${OL()}/>`;
+ s+=`<path d="M-345,760 C-350,430 -272,288 -130,246 L130,246 C272,288 350,430 345,760Z" fill="${BODY}" ${OL()}/>`;
+ s+=`<path d="M-62,247 L0,320 L62,247Z" fill="${o.lev?'#1F4E5A':C.tee}" ${OL()}/>`;
  s+=`<path d="M-160,252 C-110,305 110,305 160,252" fill="none" ${OL(7)}/>`;
- for(const sx of [-1,1])s+=`<path d="M${sx*46},286 L${sx*52},396" stroke="${K}" stroke-width="15" stroke-linecap="round"/><path d="M${sx*46},286 L${sx*52},396" stroke="#F4E6C4" stroke-width="7" stroke-linecap="round"/>`;
+ if(!o.lev)for(const sx of [-1,1])s+=`<path d="M${sx*46},286 L${sx*52},396" stroke="${K}" stroke-width="15" stroke-linecap="round"/><path d="M${sx*46},286 L${sx*52},396" stroke="#F4E6C4" stroke-width="7" stroke-linecap="round"/>`;
  s+=`<path d="M-160,575 L160,575" fill="none" ${OL(7)}/>`;
  s+=`<rect x="-50" y="118" width="100" height="145" rx="24" fill="${C.skinD}" ${OL()}/>`;
  s+=`<ellipse cx="-148" cy="12" rx="26" ry="42" fill="${C.skin}" ${OL()}/><ellipse cx="148" cy="12" rx="26" ry="42" fill="${C.skin}" ${OL()}/>`;
  s+=`<ellipse cx="0" cy="0" rx="150" ry="182" fill="${C.skin}" ${OL()}/>`;
- s+=`<g fill="#7A5644" opacity=".38">${STUB.map(p=>`<circle cx="${(p[0]+T*0.4).toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.2"/>`).join('')}</g>`;
+ if(!o.lev)s+=`<g fill="#7A5644" opacity=".38">${STUB.map(p=>`<circle cx="${(p[0]+T*0.4).toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.2"/>`).join('')}</g>`;
  s+=`<g transform="translate(${T},0)">`;
  for(const sx of [-1,1]){
   s+=`<path d="M${sx*60-34},32 Q${sx*60},48 ${sx*60+34},32" fill="none" stroke="#9C7484" stroke-width="7" stroke-linecap="round" opacity=".75"/>`;
@@ -58,9 +59,10 @@ function mark(o){
  if(m==='tense')s+=`<path d="M-30,116 L30,110" fill="none" stroke="${K}" stroke-width="7" stroke-linecap="round"/>`;
  if(m==='open')s+=`<ellipse cx="0" cy="116" rx="17" ry="15" fill="#5A2A2A" ${OL(6)}/>`;
  s+=`</g>`;
- s+=`<path d="M${48+T*0.6},152 L${68+T*0.6},136" stroke="#FFF3EA" stroke-width="6" stroke-linecap="round"/>`;
- s+=`<path d="M-162,10 C-192,-150 -100,-234 10,-226 C137,-218 194,-140 162,10 C152,-72 126,-112 80,-126 C40,-94 -40,-60 -102,-36 C-130,-24 -150,-8 -162,10Z" fill="${C.hair}" ${OL()}/>`;
- s+=`<path d="M-30,-196 Q24,-176 46,-140 M38,-208 Q92,-184 112,-150 M-90,-170 Q-50,-150 -40,-110" fill="none" stroke="#2C1A12" stroke-width="6" stroke-linecap="round"/>`;
+ if(!o.lev)s+=`<path d="M${48+T*0.6},152 L${68+T*0.6},136" stroke="#FFF3EA" stroke-width="6" stroke-linecap="round"/>`;
+ if(o.lev)s+=`<path d="M-162,10 C-192,-150 -100,-234 10,-226 C137,-218 194,-140 162,10 C150,-70 110,-122 0,-132 C-110,-122 -150,-70 -162,10Z" fill="${C.hair}" ${OL()}/><path d="M-90,-150 Q0,-190 90,-150 M-60,-180 Q10,-205 80,-178" fill="none" stroke="#2C1A12" stroke-width="6" stroke-linecap="round"/>`;
+ else s+=`<path d="M-162,10 C-192,-150 -100,-234 10,-226 C137,-218 194,-140 162,10 C152,-72 126,-112 80,-126 C40,-94 -40,-60 -102,-36 C-130,-24 -150,-8 -162,10Z" fill="${C.hair}" ${OL()}/>`;
+ if(!o.lev)s+=`<path d="M-30,-196 Q24,-176 46,-140 M38,-208 Q92,-184 112,-150 M-90,-170 Q-50,-150 -40,-110" fill="none" stroke="#2C1A12" stroke-width="6" stroke-linecap="round"/>`;
  const a=o.arm;
  if(a==='phone'){
   s+=limb(-285,390,-255,575,-75,470,C.mustard,92);

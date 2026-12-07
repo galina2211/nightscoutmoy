@@ -1,6 +1,6 @@
 import json, os
 D=os.path.dirname(os.path.abspath(__file__))
-head=open(f"{D}/_head.html").read(); tail=open(f"{D}/_tail.html").read(); sc=open(f"{D}/_scenes.js").read()
+head=open(f"{D}/../shared/_head.html").read(); tail=open(f"{D}/../shared/_tail.html").read(); sc=open(f"{D}/../shared/chars.js").read()+"\n"+open(f"{D}/_scenes.js").read()
 sc="const scenes=[];function S(a,b,fn){scenes.push({a,b,fn})}\n"+sc.replace(' fill="url(#gPaper)" opacity=".5"',' fill="none"')
 tail=tail.replace("window.TOTAL=58.2;","window.TOTAL=58.6;")
 open(f"{D}/scene.html","w").write(head+sc+tail)
