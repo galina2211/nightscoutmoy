@@ -505,6 +505,7 @@ const DEFS=`<defs>
 </defs>`;
 
 window.TOTAL=58.2;
+window.TRANS=t=>(t>=2.9&&t<2.98?`<rect width="${W}" height="${H}" fill="#fff" opacity=".85"/>`:'')+(t>=45.95&&t<46.2?`<rect width="${W}" height="${H}" fill="#000"/>`:'');
 window.draw=function(t){
  FRAME=Math.round(t*FPS);
  const sc=scenes.find(x=>t>=x.a&&t<x.b)||scenes[scenes.length-1];
@@ -516,8 +517,7 @@ window.draw=function(t){
  svg+=`<rect width="${W}" height="${H}" fill="url(#gVig)" opacity="${r.sepia?1:0.7}"/>`;
  if(r.flash)svg+=`<rect width="${W}" height="${H}" fill="${r.flash[0]}" opacity="${r.flash[1]}"/>`;
  // переходы
- if(t>=2.9&&t<2.98)svg+=`<rect width="${W}" height="${H}" fill="#fff" opacity=".85"/>`;
- if(t>=45.95&&t<46.2)svg+=`<rect width="${W}" height="${H}" fill="#000"/>`;
+ if(window.TRANS)svg+=window.TRANS(t);
  if(!r.noSubs)svg+=subsSVG(t,r.hideV);
  svg+=`</svg>`;
  document.getElementById('root').innerHTML=svg;
