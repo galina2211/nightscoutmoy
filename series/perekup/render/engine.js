@@ -1,5 +1,8 @@
 // ---------- «ПЕРЕКУП С НУЛЯ»: машины, фоны, HUD ----------
 Object.assign(P,{
+ welder:{hair:'#3A2A20',coat:'#3E5A7A',coatD:'#2E4560',inner:'#F4F1E8',style:'short'},
+ seller2:{hair:'#2A1E18',coat:'#4A5A3A',coatD:'#38462B',inner:'#D8C3A0',style:'boy'},
+ buyer2:{hair:'#1E1A1A',coat:'#8C2A2A',coatD:'#6E2020',inner:'#2E2E33',style:'short'},
  hero:{hair:'#2A1E18',coat:'#2E3138',coatD:'#23252B',inner:'#E8C14E',style:'boy'},
  seller:{hair:'#6A6A70',coat:'#6A5A44',coatD:'#54462F',inner:'#B8452E',style:'short',age:1,cap:'#3A3A40'},
  buyer:{hair:'#7A4A22',coat:'#3E6B8E',coatD:'#2F546F',inner:'#F4F1E8',style:'bob'}
@@ -12,7 +15,8 @@ function car(o){
  const k=o.kind||'astra',col=o.col||'#7C8C9A',sc=o.s||1;
  const roof={astra:'C-240,-200 -140,-230 40,-230 C150,-230 220,-180 300,-100',
   golf:'C-250,-225 -150,-240 60,-240 C190,-240 250,-170 330,-95',
-  focus:'C-220,-215 -100,-242 60,-240 C180,-237 260,-150 340,-95'}[k];
+  focus:'C-220,-215 -100,-242 60,-240 C180,-237 260,-150 340,-95',
+  sedan:'L-180,-104 C-130,-215 -40,-238 90,-238 C200,-236 260,-160 330,-96'}[k];
  let s=`<g transform="translate(${o.x},${o.y}) scale(${o.flip?-sc:sc},${sc})">`;
  s+=`<ellipse cx="0" cy="95" rx="560" ry="40" fill="#000" opacity=".25"/>`;
  s+=`<path d="M-560,60 L-560,-40 Q-555,-90 -470,-100 L-300,-98 ${roof} L430,-90 Q540,-70 560,-10 L560,60 Q560,80 530,80 L-530,80 Q-560,80 -560,60Z" fill="${col}" ${OL(9)}/>`;
@@ -73,3 +77,27 @@ function wallet(v,delta){
  if(delta)s+=`<g transform="translate(470,${190-delta[1]*40})" opacity="${1-delta[1]}">${txt(0,0,delta[0],{size:58,weight:900,fill:delta[0][0]==='+'?'#5AE07A':'#FF5A4E',stroke:'#000',sw:8,anchor:'start'})}</g>`;
  return s;
 }
+
+function rustClose(t,k=1){ // гнилой порог крупно
+ let s=BG('#C9CCD2')+`<rect x="-500" y="900" width="2100" height="500" fill="#AEB2BA" ${OL(8)}/>`;
+ for(let i=0;i<12;i++){const x=-200+rnd(i)*1500,y=950+rnd(i+4)*380,r=40+rnd(i+8)*90;s+=`<ellipse cx="${x}" cy="${y}" rx="${r*k}" ry="${r*0.6*k}" fill="#9A5A2A" ${OL(4)}/><ellipse cx="${x+10}" cy="${y}" rx="${r*0.5*k}" ry="${r*0.3*k}" fill="#5A2A10"/>`}
+ s+=`<rect x="-500" y="1400" width="2100" height="1200" fill="#2A2A30"/>`;
+ return s;
+}
+function floorHole(t,k){ // салон: коврик поднимается, под ним дыра
+ let s=BG('#3A3A40')+`<rect x="80" y="500" width="920" height="1100" rx="40" fill="#4A4A52" ${OL(8)}/>`;
+ s+=`<ellipse cx="540" cy="1050" rx="170" ry="120" fill="#7A3A1A" ${OL(5)}/><ellipse cx="540" cy="1050" rx="120" ry="80" fill="#0A0A0A"/><ellipse cx="540" cy="1080" rx="80" ry="40" fill="#6A6A70" opacity=".6"/>`;
+ s+=`<g transform="translate(540,${lerp(1050,640,k)}) rotate(${lerp(0,-28,k)}) scale(1,${lerp(1,0.6,k)})"><rect x="-330" y="-380" width="660" height="760" rx="50" fill="#1E1E22" ${OL(8)}/>${[...Array(8)].map((_,i)=>`<path d="M-280,${-320+i*90} L280,${-320+i*90}" stroke="#2E2E34" stroke-width="18"/>`).join('')}</g>`;
+ return s;
+}
+function welding(t){
+ let s=garage()+overlay('#000',0.45);
+ s+=`<g transform="translate(260,1050)">${person({x:0,y:0,s:1.0,who:'welder',noBody:false,mouth:'flat',id:'wd'})}<rect x="-170" y="-200" width="340" height="300" rx="40" fill="#2A2A30" ${OL(8)}/><rect x="-110" y="-90" width="220" height="70" rx="10" fill="#1A3A2A" ${OL(6)}/></g>`;
+ s+=`<g transform="translate(700,1400)"><rect x="-500" y="-60" width="900" height="200" fill="#AEB2BA" ${OL(8)}/></g>`;
+ s+=limb(400,1350,520,1300,620,1360,'#3E5A7A',90)+`<rect x="600" y="1330" width="60" height="120" rx="14" fill="#C62828" ${OL(6)} transform="rotate(-30 630 1390)"/>`;
+ const fl=0.6+0.4*Math.sin(t*50);s+=`<circle cx="680" cy="1420" r="${60*fl}" fill="#BFE8FF" opacity=".9"/><circle cx="680" cy="1420" r="${300*fl}" fill="#8EC5FF" opacity=".25" style="mix-blend-mode:screen"/>`;
+ for(let i=0;i<16;i++){const a=rnd(i+Math.floor(t*12))*Math.PI*2,r=40+((t*3+rnd(i))%1)*260;s+=`<path d="M${680+Math.cos(a)*r},${1420+Math.sin(a)*r} l${Math.cos(a)*30},${Math.sin(a)*30+10}" stroke="#FFD36B" stroke-width="7" stroke-linecap="round"/>`}
+ return s;
+}
+function sprayCan(x,y,on,t){let s=`<g transform="translate(${x},${y}) rotate(-20)"><rect x="-60" y="-200" width="120" height="300" rx="24" fill="#2E2E33" ${OL(7)}/><rect x="-60" y="-100" width="120" height="100" fill="#E8C14E"/><rect x="-24" y="-250" width="48" height="50" fill="#9AA3B5" ${OL(6)}/></g>`;
+ if(on)for(let i=0;i<20;i++){const k=(t*2+rnd(i))%1;s+=`<circle cx="${x+40+k*400}" cy="${y-230+(rnd(i+3)-0.5)*k*200}" r="${4+k*8}" fill="#3A3A40" opacity="${(1-k)*0.6}"/>`}return s}
