@@ -67,6 +67,7 @@ function mark(o){
  if(a==='phone'){
   s+=limb(-285,390,-255,575,-75,470,C.mustard,92);
   s+=`<g transform="translate(-60,330) rotate(${o.phoneRot??-8})"><rect x="-64" y="-112" width="128" height="224" rx="22" fill="#1C1F27" ${OL()}/><circle cx="-30" cy="-80" r="10" fill="#444"/><circle cx="-30" cy="-50" r="7" fill="#444"/></g>`;
+  if(o.watchR)s+=`<g transform="translate(-128,500) rotate(-30)"><rect x="-28" y="-62" width="56" height="124" rx="12" fill="#111"/><rect x="-17" y="-25" width="34" height="50" rx="6" fill="#33404f"/></g>`;
   s+=`<ellipse cx="-58" cy="452" rx="50" ry="42" fill="${C.skin}" ${OL()}/><path d="M-90,430 Q-70,420 -50,428" fill="none" ${OL(5)}/>`;
  }
  if(a==='chin'){
