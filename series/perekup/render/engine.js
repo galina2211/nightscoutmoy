@@ -19,6 +19,7 @@ function car(o){
   golf:'C-250,-225 -150,-240 60,-240 C190,-240 250,-170 330,-95',
   focus:'C-220,-215 -100,-242 60,-240 C180,-237 260,-150 340,-95',
   hatch:'L-500,-104 C-480,-215 -380,-240 -120,-240 C60,-240 200,-170 300,-98',
+  wagon:'L-530,-104 C-520,-230 -400,-242 -60,-242 C120,-242 220,-170 320,-98',
   sedan:'L-180,-104 C-130,-215 -40,-238 90,-238 C200,-236 260,-160 330,-96'}[k];
  let s=`<g transform="translate(${o.x},${o.y}) scale(${o.flip?-sc:sc},${sc})">`;
  s+=`<ellipse cx="0" cy="95" rx="560" ry="40" fill="#000" opacity=".25"/>`;
@@ -113,3 +114,15 @@ function doorGap(t,k){ // щель в двери: k=1 широкая, 0 ровн
  return s;
 }
 function report(x,y,s,op=1){return `<g transform="translate(${x},${y}) scale(${s})" opacity="${op}"><rect x="-300" y="-400" width="600" height="800" rx="20" fill="#F4F1E8" ${OL(8)}/><rect x="-300" y="-400" width="600" height="110" rx="20" fill="#2E5A8C" ${OL(8)}/>${txt(0,-330,'ИСТОРИЯ АВТО',{size:44,weight:900})}${[['Владельцев','2'],['ДТП','1 · лёгкое'],['Геометрия','норма ✓'],['Пробег','подтверждён ✓']].map(([a,b],i)=>txt(-260,-200+i*110,a,{size:38,weight:700,fill:'#555',anchor:'start'})+txt(260,-200+i*110,b,{size:40,weight:900,fill:b.includes('✓')?'#2E9A4A':'#16131b',anchor:'end'})).join('')}<rect x="-260" y="250" width="240" height="110" fill="#C9D2DE" ${OL(5)}/><rect x="20" y="250" width="240" height="110" fill="#C9D2DE" ${OL(5)}/></g>`}
+
+function oilPuddle(x,y,s,t){return `<g transform="translate(${x},${y}) scale(${s})"><ellipse rx="${220+Math.sin(t*0.8)*10}" ry="50" fill="#1A1410" opacity=".9"/><ellipse cx="-60" cy="-10" rx="70" ry="12" fill="#6A5A9A" opacity=".5"/><ellipse cx="80" cy="8" rx="50" ry="8" fill="#4A8A7A" opacity=".5"/></g>`}
+function engineTop(t,o={}){ // моторный отсек сверху
+ let s=BG('#2A2E36')+`<rect x="40" y="500" width="1000" height="1000" rx="40" fill="#3A3E48" ${OL(8)}/>`;
+ s+=`<rect x="160" y="640" width="760" height="420" rx="40" fill="#9AA3B5" ${OL(8)}/>`+[0,1,2,3].map(i=>`<circle cx="${280+i*170}" cy="850" r="42" fill="#5A606C" ${OL(6)}/>`).join('');
+ s+=`<rect x="150" y="630" width="780" height="440" rx="44" fill="none" stroke="${o.newGasket?'#2E9A4A':'#16131b'}" stroke-width="${o.newGasket?18:10}"/>`;
+ if(o.oil)for(let i=0;i<4;i++){const k=(t*0.5+i*0.25)%1;s+=`<path d="M${200+i*220},1070 q-8,${30+k*80} 0,${50+k*120} q8,-20 0,-${50+k*120}Z" fill="#1A1410" opacity=".9"/>`}
+ s+=`<rect x="200" y="1150" width="680" height="260" rx="30" fill="#4A4E58" ${OL(8)}/><circle cx="300" cy="1280" r="70" fill="#2A2E36" ${OL(6)}/><circle cx="780" cy="1280" r="70" fill="#2A2E36" ${OL(6)}/>`;
+ return s;
+}
+function errIcon(x,y,s,on,label){return `<g transform="translate(${x},${y}) scale(${s})"><rect x="-260" y="-160" width="520" height="320" rx="30" fill="#1A1E28" ${OL(8)}/><path d="M-90,-60 L-30,-60 L-30,-90 L40,-90 L40,-60 L90,-60 L90,40 L-90,40Z M90,-30 L120,-30 L120,10 L90,10" fill="${on?'#FF9A1A':'#3A3E48'}" ${OL(5)}/>${txt(0,110,label,{size:56,weight:900,fill:on?'#FF9A1A':'#5A606C',family:'JetBrains Mono'})}${on?`<circle r="200" fill="#FF9A1A" opacity=".12"/>`:''}</g>`}
+function kit(x,y,s){return `<g transform="translate(${x},${y}) scale(${s})"><rect x="-260" y="-170" width="520" height="340" rx="24" fill="#F4F1E8" ${OL(8)}/><rect x="-260" y="-170" width="520" height="80" rx="24" fill="#2E5A8C" ${OL(8)}/>${txt(0,-115,'VANOS · ремкомплект',{size:34,weight:900})}${[0,1,2,3].map(i=>`<circle cx="${-170+i*110}" cy="20" r="40" fill="none" stroke="#16131b" stroke-width="14"/>`).join('')}${txt(0,130,'45 €',{size:48,weight:900,fill:'#C62828'})}</g>`}
