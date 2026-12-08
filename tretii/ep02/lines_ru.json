@@ -1,0 +1,14 @@
+{
+ "voices": {"NARR":"nPczCjzI2devNBz1zQrb","MARK":"JBFqnCBsd6RMkjVDRZzb","VICTOR":"N2lVS1w4EtoT3dr4eOWO","EVA":"pFZP5JQG7iQjIQuC4Bku"},
+ "lines": [
+  ["n0","NARR","[mysterious] Вы выбрали Еву. Третий подозреваемый. Серия вторая. Ужин с мертвецом."],
+  ["m1","MARK","[whispers] Куда же ты так спешишь, Ева?"],
+  ["m2","MARK","[quietly] Два бокала. Она кого-то ждёт."],
+  ["m3","MARK","[shocked whisper] Не может быть... Я же видел его тело."],
+  ["v1","VICTOR","[calm] Он снова за тобой следил?"],
+  ["e1","EVA","[smirks] Как всегда. Это уже седьмой раз."],
+  ["v2","VICTOR","[softly] Тогда ты знаешь, что делать."],
+  ["m4","MARK","[nervous] «М.»... Это же я."],
+  ["n1","NARR","[dramatic] Что делать Марку? А — зайти в ресторан. Би — проследить за Виктором. Пиши в комментариях."]
+ ]
+}

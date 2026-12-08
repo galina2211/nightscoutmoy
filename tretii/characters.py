@@ -177,6 +177,7 @@ class Pose:
         self.hold = None        # 'phone' | 'photo'
         self.photo_flip = 0.0   # 0 front .. 1 back
         self.shake = 0.0        # laughing shake
+        self.blood = True       # blood stains on clothes (Victor alive in ep2 -> False)
         self.__dict__.update(kw)
 
 
@@ -632,7 +633,7 @@ def _draw(ctx, who, pose, p):
     c.translate(0, -430)
     c.scale(1, breathe)
     c.translate(0, 430)
-    _torso(p, who, P, B, col)
+    _torso(p, who, P, B, col, pose)
     c.restore()
     # arms
     targets = _arm_targets(pose, B, breath)
@@ -736,7 +737,7 @@ def _shoe(p, foot, s, colr):
     p.shape(colr, lw=6)
 
 
-def _torso(p, who, P, B, col):
+def _torso(p, who, P, B, col, pose=None):
     c = p.c
     sw, ww = B["sw"], B["ww"]
     if B["coat_len"] is not None:
@@ -811,7 +812,7 @@ def _torso(p, who, P, B, col):
             c.line_to(0, bottom)
             p.line(3)
             # blood (LOCK)
-            for (bx, by, r) in [(-24, -600, 40), (-4, -570, 28), (-50, -560, 18), (10, -620, 16)]:
+            for (bx, by, r) in ([(-24, -600, 40), (-4, -570, 28), (-50, -560, 18), (10, -620, 16)] if (pose is None or pose.blood) else []):
                 c.arc(bx, by, r, 0, 6.3)
                 p.fill(P["blood"], 0.95)
         if who == "COP" and not p.sil:
