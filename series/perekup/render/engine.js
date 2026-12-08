@@ -23,8 +23,9 @@ function car(o){
   hatch:'L-500,-104 C-480,-215 -380,-240 -120,-240 C60,-240 200,-170 300,-98',
   wagon:'L-530,-104 C-520,-230 -400,-242 -60,-242 C120,-242 220,-170 320,-98',
   van:'L-555,-110 L-550,-330 L220,-330 C300,-330 360,-250 420,-100',
+  suv:'L-540,-104 C-540,-290 -420,-300 -120,-300 C120,-300 240,-200 340,-100',
   sedan:'L-180,-104 C-130,-215 -40,-238 90,-238 C200,-236 260,-160 330,-96'}[k];
- let s=`<g transform="translate(${o.x},${o.y}) scale(${o.flip?-sc:sc},${sc})">`;
+ let s=`<g transform="translate(${o.x},${o.y+(o.low||0)*(o.s||1)}) scale(${o.flip?-sc:sc},${sc})">`;
  s+=`<ellipse cx="0" cy="95" rx="560" ry="40" fill="#000" opacity=".25"/>`;
  s+=`<path d="M-560,60 L-560,-40 Q-555,-90 -470,-100 L-300,-98 ${roof} L430,-90 Q540,-70 560,-10 L560,60 Q560,80 530,80 L-530,80 Q-560,80 -560,60Z" fill="${col}" ${OL(9)}/>`;
  s+=`<g transform="translate(10,-88) scale(.84,.78) translate(0,100)"><path d="M-300,-98 ${roof} Z" fill="#9CC3E0" ${OL(8)}/><path d="M20,-235 L20,-98" stroke="${K}" stroke-width="12"/></g>`;
@@ -47,7 +48,10 @@ function car(o){
  if(o.neon)s+=`<ellipse cx="0" cy="110" rx="600" ry="50" fill="#3BE8FF" opacity="${o.neon*0.6}"/><path d="M-500,82 L500,82" stroke="#9AF6FF" stroke-width="10" opacity="${o.neon}"/>`;
  if(o.pipe)s+=`<rect x="-640" y="40" width="120" height="44" rx="20" fill="#C9CCD2" ${OL(6)}/><ellipse cx="-640" cy="62" rx="14" ry="22" fill="#16131b"/>`;
  // колёса
- for(const wx of [-340,350]){s+=`<path d="M${wx-130},70 A130,130 0 0 1 ${wx+130},70" fill="#1A1A1E"/><circle cx="${wx}" cy="70" r="105" fill="#2A2A30" ${OL(9)}/><circle cx="${wx}" cy="70" r="58" fill="${o.wheel||'#B8BEC8'}" ${OL(6)}/>${[0,1,2,3,4].map(i=>`<path d="M${wx},70 L${wx+Math.cos(i*1.256+(o.spin||0))*52},${70+Math.sin(i*1.256+(o.spin||0))*52}" stroke="${K}" stroke-width="7"/>`).join('')}`}
+ for(const wx of [-340,350])s+=`<path d="M${wx-130},70 A130,130 0 0 1 ${wx+130},70" fill="#1A1A1E"/>`;
+ s+=`<g transform="translate(0,${-(o.low||0)})">`;
+ for(const wx of [-340,350]){s+=`<circle cx="${wx}" cy="70" r="105" fill="#2A2A30" ${OL(9)}/><circle cx="${wx}" cy="70" r="58" fill="${o.wheel||'#B8BEC8'}" ${OL(6)}/>${[0,1,2,3,4].map(i=>`<path d="M${wx},70 L${wx+Math.cos(i*1.256+(o.spin||0))*52},${70+Math.sin(i*1.256+(o.spin||0))*52}" stroke="${K}" stroke-width="7"/>`).join('')}`}
+ s+=`</g>`;
  if(o.smoke)for(let i=0;i<4;i++){const k2=(FRAME*0.03+i*0.25)%1;s+=`<circle cx="${-600-k2*200}" cy="${40-k2*80}" r="${20+k2*50}" fill="#9A9AA2" opacity="${(1-k2)*0.5}"/>`}
  return s+`</g>`;
 }
@@ -150,3 +154,11 @@ function trunkLid(t,k){ // крышка багажника: дырки → шп�
  if(k>0.6)s+=`<rect x="140" y="700" width="800" height="520" rx="60" fill="#2E2E33" opacity="${Math.min(1,(k-0.6)*4)}"/>`;
  if(k>0.85)s+=`<path d="M260,780 L460,780" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".7"/>`;
  return s}
+
+function office(){let s=BG('#BFDCF0');for(let i=0;i<4;i++){const x=-200+i*360,h=900+rnd(i+7)*300;s+=`<rect x="${x}" y="${1050-h}" width="300" height="${h}" fill="${['#6A8AA8','#7A9AB8','#5A7A98','#8AAAC8'][i]}" ${OL(6)}/>`;for(let r=0;r<10;r++)for(let c=0;c<4;c++)s+=`<rect x="${x+20+c*70}" y="${1080-h+r*80}" width="50" height="55" fill="#CFE6F8" opacity=".6"/>`}
+ s+=`<rect x="-500" y="1050" width="2100" height="1500" fill="#9A9AA2"/><path d="M-500,1050 L1600,1050" stroke="#D8D8DE" stroke-width="16"/>`;return s}
+function strut(x,y,s,t,bub){let r=`<g transform="translate(${x},${y}) scale(${s})"><rect x="-40" y="-420" width="80" height="260" fill="#9AA3B5" ${OL(7)}/><rect x="-130" y="-170" width="260" height="300" rx="90" fill="#2A2A30" ${OL(8)}/><rect x="-50" y="130" width="100" height="260" fill="#6A6A70" ${OL(7)}/>`;
+ r+=`<path d="M-130,-60 Q0,-30 130,-60 M-130,30 Q0,60 130,30" fill="none" stroke="#4A4A52" stroke-width="8"/>`;
+ if(bub)for(let i=0;i<9;i++){const k=(t*0.7+rnd(i))%1;r+=`<circle cx="${100+rnd(i+2)*60+k*20}" cy="${-40+rnd(i+5)*80-k*60}" r="${8+k*26}" fill="#E9F6FF" opacity="${(1-k)*0.9}" ${OL(3)}/>`}
+ return r+`</g>`}
+function compressor(x,y,s,t,on){return `<g transform="translate(${x+(on?Math.sin(t*90)*3:0)},${y}) scale(${s})"><rect x="-150" y="-90" width="300" height="180" rx="30" fill="#3A3E48" ${OL(8)}/><circle cx="-60" cy="0" r="55" fill="#6A6A70" ${OL(6)}/><rect x="40" y="-40" width="80" height="80" fill="#C62828" ${OL(5)}/></g>`}
