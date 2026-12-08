@@ -1,5 +1,7 @@
 // ---------- «ПЕРЕКУП С НУЛЯ»: машины, фоны, HUD ----------
 Object.assign(P,{
+ student:{hair:'#2A1E18',coat:'#5A7A4A',coatD:'#46603A',inner:'#F4F1E8',style:'bob'},
+ dad:{hair:'#8A8A90',coat:'#3A3E48',coatD:'#2A2E36',inner:'#B8C8D8',style:'short',age:1,glasses:true},
  welder:{hair:'#3A2A20',coat:'#3E5A7A',coatD:'#2E4560',inner:'#F4F1E8',style:'short'},
  seller2:{hair:'#2A1E18',coat:'#4A5A3A',coatD:'#38462B',inner:'#D8C3A0',style:'boy'},
  buyer2:{hair:'#1E1A1A',coat:'#8C2A2A',coatD:'#6E2020',inner:'#2E2E33',style:'short'},
@@ -16,6 +18,7 @@ function car(o){
  const roof={astra:'C-240,-200 -140,-230 40,-230 C150,-230 220,-180 300,-100',
   golf:'C-250,-225 -150,-240 60,-240 C190,-240 250,-170 330,-95',
   focus:'C-220,-215 -100,-242 60,-240 C180,-237 260,-150 340,-95',
+  hatch:'L-500,-104 C-480,-215 -380,-240 -120,-240 C60,-240 200,-170 300,-98',
   sedan:'L-180,-104 C-130,-215 -40,-238 90,-238 C200,-236 260,-160 330,-96'}[k];
  let s=`<g transform="translate(${o.x},${o.y}) scale(${o.flip?-sc:sc},${sc})">`;
  s+=`<ellipse cx="0" cy="95" rx="560" ry="40" fill="#000" opacity=".25"/>`;
@@ -101,3 +104,12 @@ function welding(t){
 }
 function sprayCan(x,y,on,t){let s=`<g transform="translate(${x},${y}) rotate(-20)"><rect x="-60" y="-200" width="120" height="300" rx="24" fill="#2E2E33" ${OL(7)}/><rect x="-60" y="-100" width="120" height="100" fill="#E8C14E"/><rect x="-24" y="-250" width="48" height="50" fill="#9AA3B5" ${OL(6)}/></g>`;
  if(on)for(let i=0;i<20;i++){const k=(t*2+rnd(i))%1;s+=`<circle cx="${x+40+k*400}" cy="${y-230+(rnd(i+3)-0.5)*k*200}" r="${4+k*8}" fill="#3A3A40" opacity="${(1-k)*0.6}"/>`}return s}
+
+function gauge(x,y,val,col){return `<g transform="translate(${x},${y})"><rect x="-130" y="-200" width="260" height="400" rx="40" fill="#E8C14E" ${OL(8)}/><rect x="-100" y="-160" width="200" height="140" rx="12" fill="#1A2A1E" ${OL(6)}/>${txt(0,-70,String(val),{size:72,weight:900,fill:col,family:'JetBrains Mono'})}${txt(0,-30,'мкм',{size:26,weight:800,fill:'#8EC5A0'})}<circle cx="0" cy="80" r="40" fill="#2E2E33" ${OL(6)}/><rect x="-24" y="200" width="48" height="90" fill="#9AA3B5" ${OL(6)}/></g>`}
+function doorGap(t,k){ // щель в двери: k=1 широкая, 0 ровная
+ let s=BG('#E9ECF1')+`<rect x="-500" y="400" width="1000" height="1200" fill="#E9ECF1" ${OL(8)}/><rect x="${540+60*k}" y="400" width="1000" height="1200" fill="#F4F6FA" ${OL(8)}/>`;
+ s+=`<rect x="${500}" y="400" width="${40+60*k}" height="1200" fill="#16131b"/>`;
+ s+=`<rect x="${700+60*k}" y="900" width="160" height="44" rx="20" fill="#9AA3B5" ${OL(6)}/>`;
+ return s;
+}
+function report(x,y,s,op=1){return `<g transform="translate(${x},${y}) scale(${s})" opacity="${op}"><rect x="-300" y="-400" width="600" height="800" rx="20" fill="#F4F1E8" ${OL(8)}/><rect x="-300" y="-400" width="600" height="110" rx="20" fill="#2E5A8C" ${OL(8)}/>${txt(0,-330,'ИСТОРИЯ АВТО',{size:44,weight:900})}${[['Владельцев','2'],['ДТП','1 · лёгкое'],['Геометрия','норма ✓'],['Пробег','подтверждён ✓']].map(([a,b],i)=>txt(-260,-200+i*110,a,{size:38,weight:700,fill:'#555',anchor:'start'})+txt(260,-200+i*110,b,{size:40,weight:900,fill:b.includes('✓')?'#2E9A4A':'#16131b',anchor:'end'})).join('')}<rect x="-260" y="250" width="240" height="110" fill="#C9D2DE" ${OL(5)}/><rect x="20" y="250" width="240" height="110" fill="#C9D2DE" ${OL(5)}/></g>`}
