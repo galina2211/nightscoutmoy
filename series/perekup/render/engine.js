@@ -7,6 +7,8 @@ Object.assign(P,{
  buyer2:{hair:'#1E1A1A',coat:'#8C2A2A',coatD:'#6E2020',inner:'#2E2E33',style:'short'},
  hero:{hair:'#2A1E18',coat:'#2E3138',coatD:'#23252B',inner:'#E8C14E',style:'boy'},
  seller:{hair:'#6A6A70',coat:'#6A5A44',coatD:'#54462F',inner:'#B8452E',style:'short',age:1,cap:'#3A3A40'},
+ tuner:{hair:'#1E1A1A',coat:'#E83A8A',coatD:'#B82A6A',inner:'#16131b',style:'boy'},
+ girl:{hair:'#C88A3A',coat:'#7AC0B0',coatD:'#5A9A8A',inner:'#F4F1E8',style:'bob'},
  buyer:{hair:'#7A4A22',coat:'#3E6B8E',coatD:'#2F546F',inner:'#F4F1E8',style:'bob'}
 });
 const moustache=(x,y,s)=>`<path d="M${x-62*s},${y+88*s} Q${x-30*s},${y+64*s} ${x},${y+82*s} Q${x+30*s},${y+64*s} ${x+62*s},${y+88*s} Q${x+30*s},${y+100*s} ${x},${y+92*s} Q${x-30*s},${y+100*s} ${x-62*s},${y+88*s}Z" fill="#5A5A60" ${OL(5*s)}/>`;
@@ -42,6 +44,8 @@ function car(o){
   const tw=(FRAME*0.07)%1;for(let i=0;i<4;i++){const x=[-420,-60,260,470][i],y=[-60,-180,-30,-40][i],a=Math.max(0,Math.sin((tw+i*0.25)*Math.PI*2))*o.shine;s+=`<path d="M${x},${y-30*a} L${x+8*a},${y} L${x},${y+30*a} L${x-8*a},${y}Z M${x-30*a},${y} L${x},${y-8*a} L${x+30*a},${y} L${x},${y+8*a}Z" fill="#fff"/>`}}
  if(o.spoiler)s+=`<path d="M-560,-110 L-600,-170 L-420,-170 L-440,-110" fill="${col}" ${OL(7)}/><path d="M-600,-170 L-400,-175" ${OL(10)}/>`;
  if(o.stickers){s+=`<g transform="rotate(-6 -150 20)"><rect x="-300" y="-10" width="300" height="70" rx="10" fill="#16131b"/>${txt(-150,42,'TURBO',{size:52,weight:900,fill:'#5AE07A'})}</g><path d="M-540,40 L540,40" stroke="#FF3BAA" stroke-width="14"/><circle cx="260" cy="10" r="36" fill="#E8C14E" ${OL(5)}/>`}
+ if(o.neon)s+=`<ellipse cx="0" cy="110" rx="600" ry="50" fill="#3BE8FF" opacity="${o.neon*0.6}"/><path d="M-500,82 L500,82" stroke="#9AF6FF" stroke-width="10" opacity="${o.neon}"/>`;
+ if(o.pipe)s+=`<rect x="-640" y="40" width="120" height="44" rx="20" fill="#C9CCD2" ${OL(6)}/><ellipse cx="-640" cy="62" rx="14" ry="22" fill="#16131b"/>`;
  // колёса
  for(const wx of [-340,350]){s+=`<path d="M${wx-130},70 A130,130 0 0 1 ${wx+130},70" fill="#1A1A1E"/><circle cx="${wx}" cy="70" r="105" fill="#2A2A30" ${OL(9)}/><circle cx="${wx}" cy="70" r="58" fill="${o.wheel||'#B8BEC8'}" ${OL(6)}/>${[0,1,2,3,4].map(i=>`<path d="M${wx},70 L${wx+Math.cos(i*1.256+(o.spin||0))*52},${70+Math.sin(i*1.256+(o.spin||0))*52}" stroke="${K}" stroke-width="7"/>`).join('')}`}
  if(o.smoke)for(let i=0;i<4;i++){const k2=(FRAME*0.03+i*0.25)%1;s+=`<circle cx="${-600-k2*200}" cy="${40-k2*80}" r="${20+k2*50}" fill="#9A9AA2" opacity="${(1-k2)*0.5}"/>`}
@@ -133,3 +137,16 @@ function kit(x,y,s){return `<g transform="translate(${x},${y}) scale(${s})"><rec
 function laptopDiag(t,ok){return `<g transform="translate(540,1000)"><rect x="-380" y="-300" width="760" height="460" rx="24" fill="#2A2E36" ${OL(9)}/><rect x="-350" y="-270" width="700" height="400" fill="#0F2347"/>${txt(-320,-210,'CVT · Multitronic',{size:38,weight:900,anchor:'start'})}${[['Масло, км','98 400',!ok],['Износ ленты','8 %',false],['Адаптация',ok?'OK':'сброшена',!ok]].map(([a,b,bad],i)=>txt(-320,-130+i*80,a,{size:34,weight:700,fill:'#9AA3B5',anchor:'start'})+txt(320,-130+i*80,b,{size:38,weight:900,fill:bad?'#FF6A5A':'#7FE0A0',anchor:'end'})).join('')}<path d="M-460,160 L460,160 L520,240 L-520,240Z" fill="#3A3E48" ${OL(9)}/></g>`}
 function oilBottle(x,y,s){return `<g transform="translate(${x},${y}) scale(${s})"><path d="M-110,-160 L60,-160 L110,-100 L110,200 L-110,200Z" fill="#C62828" ${OL(8)}/><rect x="-20" y="-230" width="70" height="70" fill="#16131b" ${OL(6)}/><rect x="-80" y="-40" width="160" height="140" fill="#F4F1E8" ${OL(5)}/>${txt(0,40,'CVT',{size:48,weight:900,fill:'#16131b'})}</g>`}
 function forest(){let s=BG('#BFE0F0')+`<path d="M-500,1000 L1600,1000 L1600,2600 L-500,2600Z" fill="#7AA05A"/>`;for(let i=0;i<14;i++){const x=-400+i*150,h=300+rnd(i)*250;s+=`<path d="M${x},1000 L${x+70},${1000-h} L${x+140},1000Z" fill="${['#2E6A3C','#3A7A44','#25583A'][i%3]}" ${OL(5)}/>`}s+=`<rect x="-500" y="1150" width="2100" height="1400" fill="#8A7A5A"/>`;return s}
+
+function exhaust(x,y,s,stock){return `<g transform="translate(${x},${y}) scale(${s})">${stock?`<rect x="-300" y="-40" width="300" height="80" fill="#6A6A70" ${OL(7)}/><rect x="0" y="-90" width="260" height="180" rx="60" fill="#7A7A80" ${OL(8)}/><rect x="260" y="-30" width="90" height="60" fill="#6A6A70" ${OL(6)}/>`:`<rect x="-300" y="-40" width="560" height="80" fill="#D8DCE2" ${OL(7)}/><path d="M260,-40 L360,-80 L360,80 L260,40Z" fill="#E8C14E" ${OL(7)}/><ellipse cx="360" cy="0" rx="22" ry="80" fill="#16131b"/>`}</g>`}
+function heatGun(x,y,t){let s=`<g transform="translate(${x},${y}) rotate(-25)"><rect x="-60" y="-40" width="260" height="90" rx="20" fill="#E8C14E" ${OL(7)}/><rect x="200" y="-25" width="90" height="60" fill="#6A6A70" ${OL(6)}/><rect x="-20" y="40" width="70" height="170" rx="16" fill="#2E2E33" ${OL(6)}/></g>`;
+ for(let i=0;i<6;i++){const k=(t*2+i/6)%1;s+=`<path d="M${x+260+k*160},${y-130-k*80+Math.sin(k*12+i)*14} q20,-14 40,0" stroke="#FF8A3A" stroke-width="8" fill="none" opacity="${1-k}"/>`}return s}
+function riverside(){let s=BG('#A8D8F0')+`<circle cx="860" cy="300" r="80" fill="#FFE07A"/><path d="M-500,880 Q200,820 540,860 T1600,850 L1600,1000 L-500,1000Z" fill="#5A9A5A" ${OL(5)}/>`;
+ s+=`<rect x="-500" y="980" width="2100" height="240" fill="#5AA8D8"/>`;for(let i=0;i<6;i++)s+=`<path d="M${-300+i*330},${1040+(i%2)*80} l120,0" stroke="#D8F0FF" stroke-width="8" stroke-linecap="round"/>`;
+ s+=`<rect x="-500" y="1200" width="2100" height="1400" fill="#C9B88A"/>`;return s}
+function trunkLid(t,k){ // крышка багажника: дырки → шпаклёвка → покраска
+ let s=BG('#4A4E58')+`<rect x="140" y="700" width="800" height="520" rx="60" fill="${k>0.66?'#2E2E33':'#2E2E33'}" ${OL(9)}/>`;
+ for(const hx of [300,780]){s+=`<circle cx="${hx}" cy="820" r="26" fill="#0A0A0A"/>`;if(k>0.2)s+=`<ellipse cx="${hx}" cy="820" rx="70" ry="50" fill="#B8B4A8" opacity="${Math.min(1,(k-0.2)*4)}"/>`}
+ if(k>0.6)s+=`<rect x="140" y="700" width="800" height="520" rx="60" fill="#2E2E33" opacity="${Math.min(1,(k-0.6)*4)}"/>`;
+ if(k>0.85)s+=`<path d="M260,780 L460,780" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".7"/>`;
+ return s}

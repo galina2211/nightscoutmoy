@@ -1,8 +1,8 @@
 import json, urllib.request, os, sys
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from lines import EP
-V={"N":"JBFqnCBsd6RMkjVDRZzb","SELLER":"cjVigY5qzO86Huf0OWal","BUYER":"IKne3meq5aSn9XLyUdCD","SELLER2":"IKne3meq5aSn9XLyUdCD","BUYER2":"cjVigY5qzO86Huf0OWal","MECH":"cjVigY5qzO86Huf0OWal","MOMBUY":"XrExE9yKIg1WjnnlVkGX"}
+V={"N":"JBFqnCBsd6RMkjVDRZzb","SELLER":"cjVigY5qzO86Huf0OWal","BUYER":"IKne3meq5aSn9XLyUdCD","SELLER2":"IKne3meq5aSn9XLyUdCD","BUYER2":"cjVigY5qzO86Huf0OWal","MECH":"cjVigY5qzO86Huf0OWal","MOMBUY":"XrExE9yKIg1WjnnlVkGX","TUNER":"IKne3meq5aSn9XLyUdCD","GIRLBUY":"pFZP5JQG7iQjIQuC4Bku"}
 def st(s,sty,sp):return {"stability":s,"similarity_boost":0.8,"style":sty,"use_speaker_boost":True,"speed":sp}
-SET={"N":st(.4,.45,1.1),"SELLER":st(.3,.65,1.05),"BUYER":st(.35,.55,1.0),"SELLER2":st(.3,.6,1.0),"BUYER2":st(.35,.6,1.05),"MECH":st(.4,.55,1.05),"MOMBUY":st(.4,.5,1.0)}
+SET={"N":st(.4,.45,1.1),"SELLER":st(.3,.65,1.05),"BUYER":st(.35,.55,1.0),"SELLER2":st(.3,.6,1.0),"BUYER2":st(.35,.6,1.05),"MECH":st(.4,.55,1.05),"MOMBUY":st(.4,.5,1.0),"TUNER":st(.25,.8,1.1),"GIRLBUY":st(.4,.55,1.0)}
 for ep,segs in EP.items():
   d=f"/tmp/claude-0/s/409969616839/scratchpad/pk/ep{ep}";os.makedirs(d,exist_ok=True)
   for i,(v,t) in enumerate(segs,1):
