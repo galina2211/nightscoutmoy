@@ -20,6 +20,7 @@ function car(o){
   focus:'C-220,-215 -100,-242 60,-240 C180,-237 260,-150 340,-95',
   hatch:'L-500,-104 C-480,-215 -380,-240 -120,-240 C60,-240 200,-170 300,-98',
   wagon:'L-530,-104 C-520,-230 -400,-242 -60,-242 C120,-242 220,-170 320,-98',
+  van:'L-555,-110 L-550,-330 L220,-330 C300,-330 360,-250 420,-100',
   sedan:'L-180,-104 C-130,-215 -40,-238 90,-238 C200,-236 260,-160 330,-96'}[k];
  let s=`<g transform="translate(${o.x},${o.y}) scale(${o.flip?-sc:sc},${sc})">`;
  s+=`<ellipse cx="0" cy="95" rx="560" ry="40" fill="#000" opacity=".25"/>`;
@@ -39,6 +40,8 @@ function car(o){
  if(o.dirt){s+=`<path d="M-560,80 L560,80 L560,20 Q300,-10 0,30 Q-300,0 -560,20Z" fill="#6A5A40" opacity="${o.dirt*0.55}"/>`;for(let i=0;i<14;i++)s+=`<circle cx="${-520+i*80}" cy="${10+rnd(i)*50}" r="${6+rnd(i+1)*10}" fill="#5A4A30" opacity="${o.dirt*0.7}"/>`}
  if(o.shine){for(let i=0;i<3;i++)s+=`<path d="M${-380+i*240},-70 L${-320+i*240},-70" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity="${o.shine*0.8}"/>`;
   const tw=(FRAME*0.07)%1;for(let i=0;i<4;i++){const x=[-420,-60,260,470][i],y=[-60,-180,-30,-40][i],a=Math.max(0,Math.sin((tw+i*0.25)*Math.PI*2))*o.shine;s+=`<path d="M${x},${y-30*a} L${x+8*a},${y} L${x},${y+30*a} L${x-8*a},${y}Z M${x-30*a},${y} L${x},${y-8*a} L${x+30*a},${y} L${x},${y+8*a}Z" fill="#fff"/>`}}
+ if(o.spoiler)s+=`<path d="M-560,-110 L-600,-170 L-420,-170 L-440,-110" fill="${col}" ${OL(7)}/><path d="M-600,-170 L-400,-175" ${OL(10)}/>`;
+ if(o.stickers){s+=`<g transform="rotate(-6 -150 20)"><rect x="-300" y="-10" width="300" height="70" rx="10" fill="#16131b"/>${txt(-150,42,'TURBO',{size:52,weight:900,fill:'#5AE07A'})}</g><path d="M-540,40 L540,40" stroke="#FF3BAA" stroke-width="14"/><circle cx="260" cy="10" r="36" fill="#E8C14E" ${OL(5)}/>`}
  // колёса
  for(const wx of [-340,350]){s+=`<path d="M${wx-130},70 A130,130 0 0 1 ${wx+130},70" fill="#1A1A1E"/><circle cx="${wx}" cy="70" r="105" fill="#2A2A30" ${OL(9)}/><circle cx="${wx}" cy="70" r="58" fill="${o.wheel||'#B8BEC8'}" ${OL(6)}/>${[0,1,2,3,4].map(i=>`<path d="M${wx},70 L${wx+Math.cos(i*1.256+(o.spin||0))*52},${70+Math.sin(i*1.256+(o.spin||0))*52}" stroke="${K}" stroke-width="7"/>`).join('')}`}
  if(o.smoke)for(let i=0;i<4;i++){const k2=(FRAME*0.03+i*0.25)%1;s+=`<circle cx="${-600-k2*200}" cy="${40-k2*80}" r="${20+k2*50}" fill="#9A9AA2" opacity="${(1-k2)*0.5}"/>`}
@@ -126,3 +129,7 @@ function engineTop(t,o={}){ // моторный отсек сверху
 }
 function errIcon(x,y,s,on,label){return `<g transform="translate(${x},${y}) scale(${s})"><rect x="-260" y="-160" width="520" height="320" rx="30" fill="#1A1E28" ${OL(8)}/><path d="M-90,-60 L-30,-60 L-30,-90 L40,-90 L40,-60 L90,-60 L90,40 L-90,40Z M90,-30 L120,-30 L120,10 L90,10" fill="${on?'#FF9A1A':'#3A3E48'}" ${OL(5)}/>${txt(0,110,label,{size:56,weight:900,fill:on?'#FF9A1A':'#5A606C',family:'JetBrains Mono'})}${on?`<circle r="200" fill="#FF9A1A" opacity=".12"/>`:''}</g>`}
 function kit(x,y,s){return `<g transform="translate(${x},${y}) scale(${s})"><rect x="-260" y="-170" width="520" height="340" rx="24" fill="#F4F1E8" ${OL(8)}/><rect x="-260" y="-170" width="520" height="80" rx="24" fill="#2E5A8C" ${OL(8)}/>${txt(0,-115,'VANOS · ремкомплект',{size:34,weight:900})}${[0,1,2,3].map(i=>`<circle cx="${-170+i*110}" cy="20" r="40" fill="none" stroke="#16131b" stroke-width="14"/>`).join('')}${txt(0,130,'45 €',{size:48,weight:900,fill:'#C62828'})}</g>`}
+
+function laptopDiag(t,ok){return `<g transform="translate(540,1000)"><rect x="-380" y="-300" width="760" height="460" rx="24" fill="#2A2E36" ${OL(9)}/><rect x="-350" y="-270" width="700" height="400" fill="#0F2347"/>${txt(-320,-210,'CVT · Multitronic',{size:38,weight:900,anchor:'start'})}${[['Масло, км','98 400',!ok],['Износ ленты','8 %',false],['Адаптация',ok?'OK':'сброшена',!ok]].map(([a,b,bad],i)=>txt(-320,-130+i*80,a,{size:34,weight:700,fill:'#9AA3B5',anchor:'start'})+txt(320,-130+i*80,b,{size:38,weight:900,fill:bad?'#FF6A5A':'#7FE0A0',anchor:'end'})).join('')}<path d="M-460,160 L460,160 L520,240 L-520,240Z" fill="#3A3E48" ${OL(9)}/></g>`}
+function oilBottle(x,y,s){return `<g transform="translate(${x},${y}) scale(${s})"><path d="M-110,-160 L60,-160 L110,-100 L110,200 L-110,200Z" fill="#C62828" ${OL(8)}/><rect x="-20" y="-230" width="70" height="70" fill="#16131b" ${OL(6)}/><rect x="-80" y="-40" width="160" height="140" fill="#F4F1E8" ${OL(5)}/>${txt(0,40,'CVT',{size:48,weight:900,fill:'#16131b'})}</g>`}
+function forest(){let s=BG('#BFE0F0')+`<path d="M-500,1000 L1600,1000 L1600,2600 L-500,2600Z" fill="#7AA05A"/>`;for(let i=0;i<14;i++){const x=-400+i*150,h=300+rnd(i)*250;s+=`<path d="M${x},1000 L${x+70},${1000-h} L${x+140},1000Z" fill="${['#2E6A3C','#3A7A44','#25583A'][i%3]}" ${OL(5)}/>`}s+=`<rect x="-500" y="1150" width="2100" height="1400" fill="#8A7A5A"/>`;return s}
