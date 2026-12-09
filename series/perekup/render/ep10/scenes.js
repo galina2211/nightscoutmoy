@@ -28,7 +28,7 @@ function road(t,speed){let s=BG('#BFE0F0')+`<rect x="-500" y="1000" width="2100"
 function road(t,speed){let s=BG('#BFE0F0')+`<rect x="-500" y="1000" width="2100" height="1600" fill="#5A5E68"/>`;for(let i=0;i<10;i++){const x=((-t*speed+i*300)%3000+3000)%3000-800;s+=`<rect x="${x}" y="1450" width="160" height="24" fill="#E8E8EC"/>`;const tx=((-t*speed*0.4+i*260)%2800+2800)%2800-600;s+=`<path d="M${tx},1000 L${tx+60},${760-rnd(i)*120} L${tx+120},1000Z" fill="#3A7A44" ${OL(5)}/>`}return s}
 seq([
 [0,(t)=>{ const k=prog(t,0.1,0.6);let f=W_(t)+`<g opacity="${k}" transform="translate(540,560) rotate(-4) scale(${lerp(1.5,1,k)})"><rect x="-330" y="-100" width="660" height="170" rx="30" fill="#4FA3FF" ${OL(10)}/>${txt(0,30,'ВЫ ВЫБРАЛИ А',{size:70,weight:900,fill:'#16131b'})}</g>`;
- if(t>2.4)f+=`<g opacity="${prog(t,2.4,2.7)}">${[...Array(10)].map((_,i)=>`<text x="${80+i*100+Math.sin(t*12+i)*6}" y="${1650+Math.abs(Math.sin(t*10+i))*-30}" font-size="80">🐎</text>`).join('')}</g>`+stamp(t,2.6,'× 50','#E8C14E',1520,70);
+ if(t>2.4)f+=`<g opacity="${prog(t,2.4,2.7)}">${[...Array(10)].map((_,i)=>`<text x="${80+i*100+Math.sin(t*12+i)*6}" y="${1650+Math.abs(Math.sin(t*10+i))*-30}" font-size="80">🐎</text>`).join('')}</g>`+stamp(t,2.6,'500 ЛОШАДЕЙ','#E8C14E',1520,70);
  return {svg:lot('#CFE3F2')+carHD({x:540,y:1330,s:0.85,...RS,shine:0.6}),cam:{s:(1+0.1*(1-prog(t,0,0.2)))*lerp(1,1.08,t/7.8),fx:540,fy:1150},fixed:f,flash:t<0.1?['#fff',0.6]:null}}],
 [ln(2),(t)=>{ let s=yard()+carHD({x:800,y:1560,s:0.5,...RS})+seller({x:340,y:1050,s:1.1,look:[14,4],turn:0.4,mouth:tk(t),brow:-6,id:'s1'});
  let f=W_(t+ln(2))+priceTag(800,520,'11 000 €','#FF5A4E',6);
