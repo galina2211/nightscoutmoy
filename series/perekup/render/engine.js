@@ -9,6 +9,7 @@ Object.assign(P,{
  seller:{hair:'#6A6A70',coat:'#6A5A44',coatD:'#54462F',inner:'#B8452E',style:'short',age:1,cap:'#3A3A40'},
  tuner:{hair:'#1E1A1A',coat:'#E83A8A',coatD:'#B82A6A',inner:'#16131b',style:'boy'},
  girl:{hair:'#C88A3A',coat:'#7AC0B0',coatD:'#5A9A8A',inner:'#F4F1E8',style:'bob'},
+ granny:{hair:'#D8D8E0',coat:'#9A5A8A',coatD:'#7A4A6E',inner:'#F4E8C8',style:'bob',age:2,glasses:true},
  buyer:{hair:'#7A4A22',coat:'#3E6B8E',coatD:'#2F546F',inner:'#F4F1E8',style:'bob'}
 });
 const moustache=(x,y,s)=>`<path d="M${x-62*s},${y+88*s} Q${x-30*s},${y+64*s} ${x},${y+82*s} Q${x+30*s},${y+64*s} ${x+62*s},${y+88*s} Q${x+30*s},${y+100*s} ${x},${y+92*s} Q${x-30*s},${y+100*s} ${x-62*s},${y+88*s}Z" fill="#5A5A60" ${OL(5*s)}/>`;
@@ -175,3 +176,6 @@ function wireClose(t,fixed){let s=BG('#3A2E24')+`<rect x="-500" y="700" width="2
   else s+=`<path d="M-100,${y} C200,${y-30} 380,${y+10} 470,${y}" stroke="${c}" stroke-width="30" fill="none"/><path d="M470,${y} l20,-8 l10,14 l14,-10" stroke="#C9A870" stroke-width="10" fill="none"/><path d="M610,${y+6} C760,${y+30} 900,${y-30} 1200,${y}" stroke="${c}" stroke-width="30" fill="none"/><path d="M610,${y+6} l-16,10 l-8,-14" stroke="#C9A870" stroke-width="10" fill="none"/>`});
  if(fixed)s+=`<rect x="440" y="1030" width="200" height="50" rx="20" fill="#16131b" ${OL(5)}/>`;
  return s}
+
+function jar(x,y,s,fill=1){return `<g transform="translate(${x},${y}) scale(${s})"><rect x="-90" y="-130" width="180" height="250" rx="30" fill="#CFE6E0" opacity=".85" ${OL(6)}/><rect x="-70" y="${110-200*fill}" width="140" height="${200*fill}" rx="16" fill="#7FBF8A"/>${[...Array(Math.round(5*fill))].map((_,i)=>`<rect x="-55" y="${90-i*38}" width="110" height="26" rx="4" fill="#5A9A6A" stroke="#3A6A4A" stroke-width="3"/>`).join('')}<rect x="-80" y="-160" width="160" height="40" rx="8" fill="#C9A23A" ${OL(5)}/><path d="M-60,-90 L60,-90" stroke="#fff" stroke-width="8" opacity=".5"/></g>`}
+function fuelGauge(x,y,s,v){const a=-150+v*120;return `<g transform="translate(${x},${y}) scale(${s})"><circle r="200" fill="#16131b" ${OL(8)}/><path d="M-150,40 A170,170 0 0 1 150,40" fill="none" stroke="#5A606C" stroke-width="16"/><path d="M-150,40 A170,170 0 0 1 -120,-20" fill="none" stroke="#FF5A4E" stroke-width="16"/>${txt(-150,110,'E',{size:52,weight:900,fill:'#FF5A4E'})}${txt(150,110,'F',{size:52,weight:900})}<g transform="rotate(${a+90})"><path d="M-8,0 L0,-170 L8,0Z" fill="#FF8A3A"/></g><circle r="22" fill="#9AA3B5" ${OL(4)}/><text x="0" y="-60" font-size="40" text-anchor="middle">⛽</text></g>`}
