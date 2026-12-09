@@ -37,13 +37,16 @@ for k, who, txt in json.load(open(os.path.join(HERE, f"lines{SUF}.json"), encodi
     LINES[k] = dict(who=who, text=" ".join(w for w in txt.split() if not (w.startswith("[") or w.endswith("]"))))
 # subtitles: digits instead of spelled-out numbers
 SUBS = {
-    "p2": "Начнём с хорошего. Телепортация уже существует! В 1997 году физики впервые телепортировали квантовое "
-          "состояние фотона. А в 2017-м Китай передал его со спутника больше чем на 1000 километров.",
-    "p4": "В тебе примерно 7 × 10 в 27-й степени атомов. По одной оценке, передача данных о человеке заняла бы в 350 000 раз больше "
-          "времени, чем существует Вселенная.",
-    "p5": "А если превратить твоё тело в чистую энергию, по формуле Эйнштейна выйдет около 1500 мегатонн. "
-          "Это как 30 «Царь-бомб».",
-    "p8": "А ты бы шагнул в телепорт? Пиши A — да, или B — нет, в комментариях.",
+    "p2": "Факт первый: телепорт уже существует! Правда, пока только для частиц света. В 1997-м физики телепортировали "
+          "квантовое состояние фотона, а в 2017-м Китай отправил его со спутника на 1400 километров. Курьеры занервничали.",
+    "x5": "Ни…",
+    "b2": "НИ Х***!",
+    "b1": "БЛ***!",
+    "p4": "Дальше хуже. В тебе примерно 7 × 10 в 27-й степени атомов. Студенты из Лестера посчитали: передача такого "
+          "файла заняла бы в 350 000 раз дольше, чем существует Вселенная.",
+    "p5": "А если тело при телепортации превращается в энергию, по формуле Эйнштейна выходит 1500 мегатонн. "
+          "30 «Царь-бомб». Так что чихать в телепорте строго запрещено.",
+    "p8": "А ты бы шагнул в телепорт? Пиши A — да, или B — нет, в комментариях. А я пока решу, кого из Максов оставить.",
 }
 
 
@@ -80,19 +83,25 @@ def build():
         BEATS.append(dict(name=name, start=a, end=b))
         return b
 
-    SFX.append(("zap", 0.1))
-    t = say("x1", 0.6)
+    t = say("x0", 0.3, 0.15)
+    global T_CLONE
+    T_CLONE = t + 0.15
+    SFX.append(("zap", t - 0.5))
+    SFX.append(("boom2", T_CLONE))
+    t = say("x1", T_CLONE + 0.6, 0.2)
+    t = say("p0", t, 0.0)
+    t = say("b1", t, 0.25)
     t = say("p1", t)
-    t = beat("hook", 0, t + 0.3)
+    t = beat("hook", 0, t + 0.2)
     for name, keys in (("fact1", ["p2"]), ("lab2", ["x2"]), ("fact2", ["p3"]), ("fact3", ["p4"]), ("wow", ["x3"]),
-                       ("fact4", ["p5"]), ("fact5", ["p6"]), ("booth", ["x4", "p7"])):
+                       ("fact4", ["p5"]), ("wow2", ["x5", "b2"]), ("fact5", ["p6"]), ("booth", ["x4", "x6", "p7"])):
         a = t
         SFX.append(("whoosh", t - 0.15))
         if name.startswith("fact"):
             SFX.append(("ding", t + 0.2))
         t = t + 0.35
         for k in keys:
-            t = say(k, t)
+            t = say(k, t, 0.0 if k == "x5" else 0.25)
         t = beat(name, a, t + 0.25)
     SFX.append(("boom2", ev("p5")[1] + ev("p5")[2] * 0.45))
     SFX.append(("zap", beat_start("booth") + 0.4))
@@ -106,6 +115,7 @@ def beat_start(n):
     return [b for b in BEATS if b["name"] == n][0]["start"]
 
 
+T_CLONE = 0.0
 TOTAL = build()
 _ENV = {}
 
@@ -337,31 +347,81 @@ def scan_particles(ctx, t, x0, y0, x1, y1, n=60, a=1.0):
 
 
 # ================================================================ SCENES
+def place_clone(ctx, t, x, y, s, pose):
+    """Max #2: same locked look, but with a little teleport glitch now and then."""
+    g = (t * 0.9) % 2.3 < 0.12
+    if not g:
+        place(ctx, "MAX", x, y, s, pose)
+        return
+    ctx.push_group()
+    place(ctx, "MAX", x + 14, y, s, pose)
+    ctx.pop_group_to_source()
+    ctx.paint_with_alpha(0.55)
+    ctx.push_group()
+    place(ctx, "MAX", x - 10, y, s, pose)
+    ctx.pop_group_to_source()
+    ctx.paint_with_alpha(0.8)
+
+
 def scene_hook(ctx, t, b, lt):
     L = b["end"] - b["start"]
-    maxp = Pose(breath=t, blink=blink(t, 1.3), look=-0.7, expr="smile", mouth=talking("MAX", t), arms="point")
-    prof = Pose(breath=t + 1, blink=blink(t, 0.4), look=0.7, expr="smile", mouth=talking("PROF", t))
-    if t >= ev("p1")[1]:
-        maxp.expr = "shock"
-        maxp.arms = "down"
-        prof.expr = "smirk"
-    cam = cam_keys(lt, [(0, 560, 1050, 1.0), (ev("p1")[1] - b["start"], 560, 1050, 1.0),
-                        (ev("p1")[1] - b["start"] + 0.5, 260, 1080, 1.7), (L, 260, 1070, 1.85)])
+    cl = T_CLONE
+    two = t >= cl
+    m1 = Pose(breath=t, blink=blink(t, 1.3), look=-0.6, expr="smile", mouth=talking("MAX", t), arms="point")
+    m2 = Pose(breath=t + 0.4, blink=blink(t, 2.1), look=0.6, expr="shock", mouth=talking("MAX", t))
+    prof = Pose(breath=t + 1, blink=blink(t, 0.4), look=0.7, expr="smile", mouth=talking("PROF", t), arms="point")
+    if two:
+        m1.expr = "shock"
+        m1.arms = "down"
+        m1.look = -0.6
+        prof.arms = "down"
+        prof.expr = "shock"
+    b1 = ev("b1")
+    if t >= b1[1]:
+        prof.expr = "angry" if t < b1[1] + b1[2] else "worried"
+    p1 = ev("p1")
+    x1 = ev("x1")
+    keys = [(0, 620, 1150, 1.15), (cl - 0.01, 700, 1150, 1.35), (cl, 620, 1120, 1.0), (x1[1] - 0.2, 620, 1120, 1.0),
+            (x1[1] + 0.4, 660, 1080, 1.45), (ev("p0")[1], 660, 1080, 1.45), (ev("p0")[1] + 0.3, 250, 1060, 1.9),
+            (p1[1] + 0.6, 250, 1060, 1.9), (p1[1] + 1.2, 540, 1100, 1.0), (L, 540, 1100, 1.0)]
+    cam = cam_keys(lt, keys)
+    shake = 10 if b1[1] <= t < b1[1] + b1[2] else 0
     ctx.save()
-    apply_cam(ctx, *cam, t=t)
+    apply_cam(ctx, *cam, t=t, shake=shake)
     lab_bg(ctx, t)
-    booth_back(ctx, t, 790, 1780, 0.95, glow=0.7)
-    booth_front(ctx, t, 790, 1780, 0.95, glow=0.7)
-    place(ctx, "MAX", 560, 1860, 0.86, maxp)
-    place(ctx, "PROF", 230, 1880, 0.95, prof)
+    glow = 0.6 + (0.4 * (0.5 + 0.5 * math.sin(t * 30)) if cl - 1.0 < t < cl else 0)
+    booth_back(ctx, t, 790, 1780, 0.95, glow=glow)
+    place(ctx, "MAX", 790, 1740, 0.86, m1)
+    booth_front(ctx, t, 790, 1780, 0.95, glow=glow)
+    if two:
+        place_clone(ctx, t, 495, 1860, 0.86, m2)
+    place(ctx, "PROF", 165, 1880, 0.95, prof)
+    if cl - 1.0 < t < cl + 0.3:
+        scan_particles(ctx, t * 3, 650, 1000, 930, 1700, 80, 1.0)
     ctx.restore()
     vignette(ctx, 0.5)
+    # flash at the clone moment
+    fa = 1 - ease((t - cl) / 0.5) if t >= cl else 0
+    if fa > 0:
+        ctx.rectangle(0, 0, W, H)
+        ctx.set_source_rgba(0.85, 1, 1, fa)
+        ctx.fill()
     series_tag(ctx)
-    a = ease(lt / 0.4) * (1 - ease((lt - 3.6) / 0.4))
+    if t < cl:
+        a = pop(lt, 0.2)
+        ctx.save()
+        ctx.translate(W / 2, 300)
+        ctx.rotate(-0.04 + 0.02 * math.sin(t * 8))
+        chip(ctx, 0, 0, "ЭКСПЕРИМЕНТ №1: ЧЕЛОВЕК", RED, 50, a=a)
+        ctx.restore()
+    if two and t < p1[1]:
+        a = pop(lt, cl - b["start"] + 0.3)
+        text(ctx, "СТОП… ИХ ДВОЕ?!", W / 2, 330, 92, "Russo One", YEL, stroke=12, alpha=a)
+    a = ease((t - p1[1] - 1.0) / 0.4)
     if a > 0:
         ctx.save()
         ctx.translate(W / 2, 430)
-        sc = lerp(1.3, 1.0, ease(lt / 0.4))
+        sc = lerp(1.3, 1.0, a)
         ctx.scale(sc, sc)
         text(ctx, "ЧТО, ЕСЛИ ЛЮДИ", 0, -60, 84, "Russo One", (1, 1, 1), stroke=12, alpha=a)
         text(ctx, "ИЗОБРЕТУТ", 0, 40, 84, "Russo One", (1, 1, 1), stroke=12, alpha=a)
@@ -458,14 +518,16 @@ def scene_fact1(ctx, t, b, lt):
 
 
 def scene_lab2(ctx, t, b, lt):
-    maxp = Pose(breath=t, blink=blink(t, 1.3), look=-0.6, expr="smile", mouth=talking("MAX", t), arms="point")
-    cam = cam_keys(lt, [(0, 560, 1080, 1.5), (b["end"] - b["start"], 560, 1080, 1.7)])
+    maxp = Pose(breath=t, blink=blink(t, 1.3), look=0.6, expr="smile", mouth=talking("MAX", t))
+    m2 = Pose(breath=t + 0.4, blink=blink(t, 2.1), look=-0.6, expr="smirk")
+    cam = cam_keys(lt, [(0, 560, 1080, 1.5), (b["end"] - b["start"], 560, 1080, 1.65)])
     ctx.save()
     apply_cam(ctx, *cam, t=t)
     lab_bg(ctx, t)
-    booth_back(ctx, t, 790, 1780, 0.95)
-    booth_front(ctx, t, 790, 1780, 0.95)
-    place(ctx, "MAX", 560, 1860, 0.86, maxp)
+    booth_back(ctx, t, 900, 1780, 0.95)
+    booth_front(ctx, t, 900, 1780, 0.95)
+    place(ctx, "MAX", 430, 1860, 0.86, maxp)
+    place_clone(ctx, t, 690, 1860, 0.86, m2)
     ctx.restore()
     vignette(ctx, 0.5)
     series_tag(ctx)
@@ -560,13 +622,23 @@ def scene_fact3(ctx, t, b, lt):
 
 
 def scene_wow(ctx, t, b, lt):
-    maxp = Pose(breath=t, blink=blink(t, 1.3), look=0.0, expr="shock", mouth=talking("MAX", t))
+    big = b["name"] == "wow2"
+    e1 = "shock" if big else "calm"
+    maxp = Pose(breath=t, blink=blink(t, 1.3), look=0.0 if big else 0.5, expr=e1, mouth=talking("MAX", t))
+    m2 = Pose(breath=t + 0.4, blink=blink(t, 2.1), look=-0.5, expr="shock" if big else "worried",
+              mouth=talking("MAX", t) if big else 0)
     ctx.save()
-    apply_cam(ctx, 560, 1080, lerp(2.0, 2.4, lt / (b["end"] - b["start"])), t=t, shake=4)
+    z = lerp(1.7, 2.0, lt / (b["end"] - b["start"]))
+    apply_cam(ctx, 560, 1080, z, t=t, shake=10 if big else 0)
     lab_bg(ctx, t)
-    place(ctx, "MAX", 560, 1860, 0.86, maxp)
+    place(ctx, "MAX", 440, 1860, 0.86, maxp)
+    place_clone(ctx, t, 690, 1860, 0.86, m2)
     ctx.restore()
     vignette(ctx, 0.6)
+    if big:
+        ctx.rectangle(0, 0, W, H)
+        ctx.set_source_rgba(1, 0.3, 0.1, 0.25 * (1 - ease(lt / 0.6)))
+        ctx.fill()
 
 
 def mushroom(ctx, t, x, y, s, a):
@@ -729,25 +801,31 @@ def scene_fact5(ctx, t, b, lt):
 
 def scene_booth(ctx, t, b, lt):
     L = b["end"] - b["start"]
-    maxp = Pose(breath=t, blink=blink(t, 1.3), look=-0.7, expr="worried", mouth=talking("MAX", t))
+    maxp = Pose(breath=t, blink=blink(t, 1.3), look=-0.7, expr="worried", mouth=talking("MAX", t), arms="point")
+    m2 = Pose(breath=t + 0.4, blink=blink(t, 2.1), look=0.7, expr="angry", mouth=talking("MAX2", t), arms="cross")
     prof = Pose(breath=t + 1, blink=blink(t, 0.4), look=0.6, expr="calm", mouth=talking("PROF", t))
+    if t >= ev("p7")[1]:
+        maxp.arms = "down"
+        m2.arms = "down"
+        maxp.expr = m2.expr = "worried"
     p7 = ev("p7")
-    keys = [(0, 600, 1080, 1.2), (ev("x4")[1] - b["start"], 700, 1080, 1.6),
+    keys = [(0, 640, 1080, 1.3), (ev("x6")[1] - b["start"], 720, 1080, 1.5),
             (p7[1] - b["start"], 300, 1080, 1.6), (p7[1] + p7[2] * 0.6 - b["start"], 540, 1080, 1.0), (L, 540, 1080, 1.0)]
     cam = cam_keys(lt, keys)
     ctx.save()
     apply_cam(ctx, *cam, t=t)
     lab_bg(ctx, t)
-    booth_back(ctx, t, 790, 1780, 0.95, glow=1.0)
-    place(ctx, "MAX", 790, 1740, 0.86, maxp)
-    booth_front(ctx, t, 790, 1780, 0.95, glow=1.0)
-    place(ctx, "PROF", 260, 1880, 0.95, prof)
+    booth_back(ctx, t, 820, 1780, 0.95, glow=1.0)
+    place_clone(ctx, t, 820, 1740, 0.86, m2)
+    booth_front(ctx, t, 820, 1780, 0.95, glow=1.0)
+    place(ctx, "MAX", 520, 1860, 0.86, maxp)
+    place(ctx, "PROF", 200, 1880, 0.95, prof)
     ctx.restore()
     vignette(ctx, 0.5)
     series_tag(ctx)
     a = pop(lt, p7[1] + p7[2] * 0.55 - b["start"], 0.4)
     if a > 0:
-        text(ctx, "А ЭТО ВСЁ ЕЩЁ ТЫ?", W / 2, 430, 86, "Russo One", YEL, stroke=12, alpha=a)
+        text(ctx, "КТО ИЗ НИХ — ТЫ?", W / 2, 430, 86, "Russo One", YEL, stroke=12, alpha=a)
 
 
 def choice_card(ctx, t, x, y, letter, title, sub, accent, pulse, kind):
@@ -800,8 +878,8 @@ def scene_choice(ctx, t, b, lt):
     text(ctx, "ТЫ БЫ ШАГНУЛ", W / 2, 270, 96, "Russo One", (1, 1, 1), stroke=10)
     text(ctx, "В ТЕЛЕПОРТ?", W / 2, 380, 104, "Russo One", YEL, stroke=10)
     for i, (x, letter, title, sub, acc, kind) in enumerate((
-            (290, "A", "ДА", "это всё равно буду я", (0.10, 0.65, 0.45), "yes"),
-            (790, "B", "НЕТ", "выйдет уже копия", (0.85, 0.15, 0.20), "no"))):
+            (290, "A", "ДА", "пирожки важнее", (0.10, 0.65, 0.45), "yes"),
+            (790, "B", "НЕТ", "мне хватит одного меня", (0.85, 0.15, 0.20), "no"))):
         a = ease((lt - 0.4 - i * 0.35) / 0.4)
         if a <= 0:
             continue
@@ -836,8 +914,21 @@ def subtitles(ctx, t, bname):
     if not sp or bname == "choice":
         return
     k, st, d = sp
+    if k in ("b1", "b2"):
+        txt = SUBS[k]
+        sc = 1.0 + 0.25 * (1 - ease((t - st) / 0.2))
+        ctx.save()
+        ctx.translate(W / 2, 1500)
+        ctx.rotate(-0.06)
+        ctx.scale(sc, sc)
+        rrect(ctx, -330, -95, 660, 170, 30)
+        outlined(ctx, RED, 10)
+        text(ctx, txt, 0, 30, 110, "Russo One", (1, 1, 1), stroke=12)
+        text(ctx, "*цензура*", 0, -110, 40, "Caveat", (1, 1, 1), stroke=6)
+        ctx.restore()
+        return
     who = LINES[k]["who"]
-    nm, nc = {"PROF": ("ПРОФЕССОР", CYAN), "MAX": ("МАКС", YEL)}[who]
+    nm, nc = {"PROF": ("ПРОФЕССОР", CYAN), "MAX": ("МАКС", YEL), "MAX2": ("МАКС №2", YEL)}[who]
     txt = SUBS.get(k, LINES[k]["text"])
     # long lines: show the current chunk (~8 words) so it stays readable
     words = txt.split()
@@ -862,7 +953,7 @@ def subtitles(ctx, t, bname):
 
 
 SCENE_FN = {"hook": scene_hook, "fact1": scene_fact1, "lab2": scene_lab2, "fact2": scene_fact2, "fact3": scene_fact3,
-            "wow": scene_wow, "fact4": scene_fact4, "fact5": scene_fact5, "booth": scene_booth, "choice": scene_choice}
+            "wow": scene_wow, "wow2": scene_wow, "fact4": scene_fact4, "fact5": scene_fact5, "booth": scene_booth, "choice": scene_choice}
 
 
 def render_frame(i, surf=None):

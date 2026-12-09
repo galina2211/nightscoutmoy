@@ -250,7 +250,7 @@ def score():
     drone = (np.sin(2 * np.pi * A1 * t) * 0.6 + np.sin(2 * np.pi * A1 * 1.5 * t) * 0.15) * (0.7 + 0.3 * np.sin(t * 0.4))
     m += drone * 0.10
     chords = [[A1 * 2, C2 * 2, E2 * 2], [F2, A1 * 2, C2 * 2], [C2, E2, G2], [G2, 123.47, 146.83], [D2, F2, A1 * 2]]
-    idxs = {"hook": 0, "fact1": 2, "lab2": 3, "fact2": 1, "fact3": 4, "wow": 3, "fact4": 0, "fact5": 2, "booth": 1, "choice": 3}
+    idxs = {"hook": 0, "fact1": 2, "lab2": 3, "fact2": 1, "fact3": 4, "wow": 3, "wow2": 0, "fact4": 0, "fact5": 2, "booth": 1, "choice": 3}
     for b in E.BEATS:
         st, en = b["start"], b["end"]
         p = pad([f * 2 for f in chords[idxs.get(b["name"], 0)]], en - st + 1.5, 1400)
