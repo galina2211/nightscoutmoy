@@ -24,6 +24,7 @@ function car(o){
   wagon:'L-530,-104 C-520,-230 -400,-242 -60,-242 C120,-242 220,-170 320,-98',
   van:'L-555,-110 L-550,-330 L220,-330 C300,-330 360,-250 420,-100',
   suv:'L-540,-104 C-540,-290 -420,-300 -120,-300 C120,-300 240,-200 340,-100',
+  pickup:'L-60,-104 C-40,-270 40,-280 120,-280 C220,-278 280,-180 340,-100',
   sedan:'L-180,-104 C-130,-215 -40,-238 90,-238 C200,-236 260,-160 330,-96'}[k];
  let s=`<g transform="translate(${o.x},${o.y+(o.low||0)*(o.s||1)}) scale(${o.flip?-sc:sc},${sc})">`;
  s+=`<ellipse cx="0" cy="95" rx="560" ry="40" fill="#000" opacity=".25"/>`;
@@ -45,6 +46,7 @@ function car(o){
   const tw=(FRAME*0.07)%1;for(let i=0;i<4;i++){const x=[-420,-60,260,470][i],y=[-60,-180,-30,-40][i],a=Math.max(0,Math.sin((tw+i*0.25)*Math.PI*2))*o.shine;s+=`<path d="M${x},${y-30*a} L${x+8*a},${y} L${x},${y+30*a} L${x-8*a},${y}Z M${x-30*a},${y} L${x},${y-8*a} L${x+30*a},${y} L${x},${y+8*a}Z" fill="#fff"/>`}}
  if(o.spoiler)s+=`<path d="M-560,-110 L-600,-170 L-420,-170 L-440,-110" fill="${col}" ${OL(7)}/><path d="M-600,-170 L-400,-175" ${OL(10)}/>`;
  if(o.stickers){s+=`<g transform="rotate(-6 -150 20)"><rect x="-300" y="-10" width="300" height="70" rx="10" fill="#16131b"/>${txt(-150,42,'TURBO',{size:52,weight:900,fill:'#5AE07A'})}</g><path d="M-540,40 L540,40" stroke="#FF3BAA" stroke-width="14"/><circle cx="260" cy="10" r="36" fill="#E8C14E" ${OL(5)}/>`}
+ if(k==='pickup')s+=`<path d="M-555,-100 L-80,-100" stroke="${K}" stroke-width="8"/><path d="M-540,-100 L-540,-150 L-90,-150 L-90,-100" fill="none" stroke="${K}" stroke-width="7"/>`;
  if(o.neon)s+=`<ellipse cx="0" cy="110" rx="600" ry="50" fill="#3BE8FF" opacity="${o.neon*0.6}"/><path d="M-500,82 L500,82" stroke="#9AF6FF" stroke-width="10" opacity="${o.neon}"/>`;
  if(o.pipe)s+=`<rect x="-640" y="40" width="120" height="44" rx="20" fill="#C9CCD2" ${OL(6)}/><ellipse cx="-640" cy="62" rx="14" ry="22" fill="#16131b"/>`;
  // колёса
@@ -162,3 +164,14 @@ function strut(x,y,s,t,bub){let r=`<g transform="translate(${x},${y}) scale(${s}
  if(bub)for(let i=0;i<9;i++){const k=(t*0.7+rnd(i))%1;r+=`<circle cx="${100+rnd(i+2)*60+k*20}" cy="${-40+rnd(i+5)*80-k*60}" r="${8+k*26}" fill="#E9F6FF" opacity="${(1-k)*0.9}" ${OL(3)}/>`}
  return r+`</g>`}
 function compressor(x,y,s,t,on){return `<g transform="translate(${x+(on?Math.sin(t*90)*3:0)},${y}) scale(${s})"><rect x="-150" y="-90" width="300" height="180" rx="30" fill="#3A3E48" ${OL(8)}/><circle cx="-60" cy="0" r="55" fill="#6A6A70" ${OL(6)}/><rect x="40" y="-40" width="80" height="80" fill="#C62828" ${OL(5)}/></g>`}
+
+function mouse(x,y,s,t,flip){const b=Math.sin(t*20)*4;return `<g transform="translate(${x},${y+b}) scale(${flip?-s:s},${s})"><path d="M60,10 Q140,30 170,-20" fill="none" stroke="#D8A0A0" stroke-width="7" stroke-linecap="round"/><ellipse cx="0" cy="0" rx="70" ry="44" fill="#8A8A92" ${OL(6)}/><circle cx="-60" cy="-36" r="24" fill="#A8A8B0" ${OL(5)}/><circle cx="-60" cy="-36" r="12" fill="#E8B0B0"/><circle cx="-78" cy="-6" r="7" fill="#16131b"/><circle cx="-112" cy="6" r="7" fill="#E07A8A"/></g>`}
+function mountains(){let s=BG('#A8D0F0');s+=`<path d="M-500,1000 L-100,420 L250,860 L560,360 L900,820 L1250,460 L1600,1000Z" fill="#7A8AA8" ${OL(6)}/><path d="M-100,420 L-10,550 L-180,540Z M560,360 L660,500 L470,490Z M1250,460 L1340,580 L1160,580Z" fill="#FFF"/>`;
+ s+=`<path d="M-500,1000 Q300,880 1600,980 L1600,1100 L-500,1100Z" fill="#5A8A4A"/><rect x="-500" y="1080" width="2100" height="1500" fill="#6A6E78"/>`;return s}
+function wireClose(t,fixed){let s=BG('#3A2E24')+`<rect x="-500" y="700" width="2100" height="900" fill="#5A4636"/>`;
+ for(let i=0;i<30;i++)s+=`<path d="M${rnd(i)*1080},${760+rnd(i+9)*800} l${30+rnd(i+3)*40},${-10+rnd(i+5)*20}" stroke="#C9A870" stroke-width="5"/>`;
+ const cols=['#C62828','#E8C14E','#2E5A8C','#2E9A4A'];
+ cols.forEach((c,i)=>{const y=980+i*70;if(fixed||i!==1)s+=`<path d="M-100,${y} C300,${y-40} 700,${y+40} 1200,${y}" stroke="${c}" stroke-width="30" fill="none" ${'stroke-linecap="round"'}/>`;
+  else s+=`<path d="M-100,${y} C200,${y-30} 380,${y+10} 470,${y}" stroke="${c}" stroke-width="30" fill="none"/><path d="M470,${y} l20,-8 l10,14 l14,-10" stroke="#C9A870" stroke-width="10" fill="none"/><path d="M610,${y+6} C760,${y+30} 900,${y-30} 1200,${y}" stroke="${c}" stroke-width="30" fill="none"/><path d="M610,${y+6} l-16,10 l-8,-14" stroke="#C9A870" stroke-width="10" fill="none"/>`});
+ if(fixed)s+=`<rect x="440" y="1030" width="200" height="50" rx="20" fill="#16131b" ${OL(5)}/>`;
+ return s}
