@@ -1,0 +1,112 @@
+// ---------- Детальные машины (вид сбоку), серия 8+ ----------
+// carHD({x,y,s,model,col,flip,spin,low,rust,dirt,shine,smoke,steam,puddle,fog,lights})
+// y — линия земли под колёсами; машина смотрит вправо.
+let _hd=0;
+const shade=(hex,f)=>{const n=parseInt(hex.slice(1),16);let r=n>>16,g=(n>>8)&255,b=n&255;const m=v=>Math.max(0,Math.min(255,Math.round(f<0?v*(1+f):v+(255-v)*f)));return '#'+[m(r),m(g),m(b)].map(v=>v.toString(16).padStart(2,'0')).join('')};
+const HD={
+ cayenne:{wb:[-345,370],r:100,clr:55,rails:[-330,40,-436],calip:'#D8322C',rim:'twin',rimCol:'#C9CED6',
+  body:'M598,-95 C612,-130 612,-172 598,-198 L585,-226 C520,-250 380,-262 250,-276 C200,-330 140,-395 80,-415 C0,-428 -230,-425 -370,-408 C-460,-394 -535,-352 -572,-300 L-590,-252 C-601,-200 -606,-150 -600,-102 L-585,-62 L585,-60 Z',
+  dlo:'M232,-290 C175,-342 122,-392 84,-404 C0,-414 -230,-412 -366,-396 C-440,-384 -500,-350 -532,-312 L-528,-300 C-300,-300 0,-296 232,-290 Z',
+  glass:['M212,-293 C168,-336 122,-380 88,-394 L-8,-398 L-8,-295 Z','M-32,-296 L-32,-399 L-282,-402 L-300,-298 Z','M-326,-298 L-306,-398 L-366,-392 C-432,-380 -488,-350 -516,-314 L-512,-302 Z'],
+  doors:'M232,-286 L242,-210 C248,-150 250,-100 252,-68 M-20,-292 L-20,-66 M-302,-296 L-300,-210 C-296,-175 -272,-140 -228,-112',
+  handles:[[110,-262],[-170,-262]],mirror:'M214,-300 L270,-306 C288,-300 288,-279 268,-274 L222,-278 Z',
+  head:'M585,-226 C560,-250 520,-264 468,-262 C468,-238 480,-214 498,-200 C540,-196 575,-196 598,-198 Z',fender:'M250,-272 C330,-285 420,-282 500,-262',
+  tail:'M-590,-252 L-556,-258 L-552,-214 L-596,-208 Z',
+  intake:'M604,-150 L560,-148 L556,-104 L600,-100 Z',fogl:[578,-122],marker:[560,-182],
+  belt:-288,clad:[-80,-55],exhaust:[-590,-70],badge:'PORSCHE'},
+ gclass:{wb:[-350,362],r:98,clr:60,calip:'#5A5E68',rim:'five',rimCol:'#B8BEC8',boxy:true,
+  body:'M572,-75 L578,-250 L560,-264 L300,-272 L286,-288 L216,-455 L204,-470 L-560,-473 L-576,-460 L-582,-80 L-562,-64 L560,-64 Z',
+  dlo:'M212,-294 L218,-452 L-556,-456 L-556,-294 Z',
+  glass:['M198,-300 L204,-442 L-40,-444 L-40,-300 Z','M-64,-300 L-64,-444 L-300,-445 L-300,-300 Z','M-324,-300 L-324,-446 L-544,-447 L-544,-300 Z'],
+  doors:'M216,-290 L220,-66 M-52,-296 L-52,-66 M-312,-296 L-312,-170',
+  handles:[[150,-268],[-112,-268]],mirror:'M196,-304 L250,-308 L252,-262 L198,-266 Z',
+  head:'M560,-262 L582,-258 L586,-200 L572,-196 Z',tail:'M-584,-250 L-570,-250 L-570,-150 L-584,-150 Z',
+  bumperF:'M572,-150 L612,-150 L612,-80 L572,-76 Z',bumperR:'M-582,-150 L-612,-150 L-612,-84 L-582,-82 Z',
+  spare:[-626,-300],strip:-205,flare:true,blinker:[505,-278],belt:-292,drip:-466,exhaust:[-560,-66],badge:'G'},
+ golfr:{wb:[-320,325],r:92,clr:48,calip:'#2E5A8C',rim:'tele',rimCol:'#D8DCE2',
+  body:'M535,-62 C547,-95 548,-150 535,-176 L515,-200 C430,-221 330,-236 220,-251 C150,-300 92,-346 40,-362 C-60,-370 -220,-370 -300,-360 C-390,-348 -455,-318 -492,-268 L-506,-200 C-516,-160 -516,-112 -506,-70 L-482,-55 L480,-55 Z',
+  dlo:'M202,-260 C142,-308 92,-344 46,-353 L-286,-351 C-312,-330 -330,-300 -340,-262 C-200,-262 0,-261 202,-260 Z',
+  glass:['M188,-264 C140,-304 96,-336 52,-346 L-38,-347 L-38,-266 Z','M-60,-266 L-60,-347 L-282,-346 C-312,-330 -330,-300 -336,-268 Z'],
+  doors:'M205,-258 L212,-190 C216,-140 222,-100 226,-62 M-50,-262 L-50,-58 M-360,-266 L-362,-200 C-360,-170 -340,-140 -300,-118',
+  handles:[[110,-238],[-180,-238]],mirror:'M190,-268 L240,-274 C256,-268 256,-250 238,-246 L196,-248 Z',
+  head:'M515,-200 C482,-206 452,-213 425,-213 L432,-184 C470,-181 510,-178 535,-176 Z',
+  tail:'M-490,-272 L-458,-266 L-460,-216 L-503,-212 Z',intake:'M540,-130 L505,-128 L502,-90 L538,-88 Z',
+  belt:-258,exhaust:[-505,-60],twin:true,badge:'R32'}
+};
+function rimHD(cx,cy,R,o,m){const sp=o.spin||0,rc=o.rimCol||m.rimCol;let s=`<g transform="translate(${cx},${cy})">`;
+ s+=`<circle r="${R}" fill="#1C1C21" ${OL(7)}/><circle r="${R*0.86}" fill="none" stroke="#33333A" stroke-width="${R*0.05}"/>`;
+ s+=`<circle r="${R*0.66}" fill="#24242A"/><circle r="${R*0.5}" fill="#8E929A"/><circle r="${R*0.5}" fill="none" stroke="#6E727A" stroke-width="3" stroke-dasharray="6 5"/>`;
+ s+=`<path d="M${R*-0.18},${R*-0.6} A${R*0.6},${R*0.6} 0 0 0 ${R*-0.52},${R*-0.3} L${R*-0.36},${R*-0.2} A${R*0.42},${R*0.42} 0 0 1 ${R*-0.12},${R*-0.42} Z" fill="${o.calip||m.calip}" ${OL(3)}/>`;
+ s+=`<g transform="rotate(${sp*57.3})">`;
+ const n=m.rim==='twin'?5:m.rim==='tele'?5:5;
+ for(let i=0;i<n;i++){const a=i*360/n;
+  if(m.rim==='twin')for(const d of [-7,7])s+=`<path d="M${-R*0.05},${-R*0.15} L${-R*0.07},${-R*0.64} L${R*0.07},${-R*0.64} L${R*0.05},${-R*0.15}Z" transform="rotate(${a+d})" fill="${rc}" stroke="#4A4E56" stroke-width="2"/>`;
+  else if(m.rim==='tele')s+=`<path d="M${-R*0.09},${-R*0.15} L${-R*0.2},${-R*0.64} L${R*0.2},${-R*0.64} L${R*0.09},${-R*0.15}Z" transform="rotate(${a})" fill="${rc}" stroke="#4A4E56" stroke-width="2"/><circle cy="${-R*0.46}" r="${R*0.05}" fill="#24242A" transform="rotate(${a})"/>`;
+  else s+=`<path d="M${-R*0.12},${-R*0.15} L${-R*0.15},${-R*0.64} L${R*0.15},${-R*0.64} L${R*0.12},${-R*0.15}Z" transform="rotate(${a})" fill="${rc}" stroke="#4A4E56" stroke-width="2"/>`}
+ for(let i=0;i<5;i++)s+=`<circle cx="0" cy="${-R*0.1}" r="${R*0.025}" fill="#3A3E46" transform="rotate(${i*72+36})"/>`;
+ s+=`</g><circle r="${R*0.67}" fill="none" stroke="${shade(rc,-0.25)}" stroke-width="${R*0.05}"/><circle r="${R*0.67}" fill="none" ${OL(3)}/><circle r="${R*0.17}" fill="${rc}" ${OL(3)}/><circle r="${R*0.07}" fill="#24242A"/>`;
+ return s+`</g>`}
+function carHD(o){
+ const m=HD[o.model||'cayenne'],col=o.col||'#C9CED6',sc=o.s||1,id='hd'+(_hd++),low=o.low||0,R=m.r;
+ const dk=shade(col,-0.35),lt=shade(col,0.45);
+ let s=`<g transform="translate(${o.x},${o.y}) scale(${o.flip?-sc:sc},${sc})">`;
+ s+=`<defs><clipPath id="${id}c"><path d="${m.body}"/></clipPath><linearGradient id="${id}g" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#5A7A9A"/><stop offset=".5" stop-color="#2A3A50"/><stop offset="1" stop-color="#1A2230"/></linearGradient></defs>`;
+ if(o.puddle)s+=`<ellipse cx="${m.wb[1]-120}" cy="8" rx="${150*o.puddle}" ry="${24*o.puddle}" fill="#4ADB7A" opacity=".7" ${OL(3)}/><ellipse cx="${m.wb[1]-150}" cy="4" rx="${50*o.puddle}" ry="6" fill="#B8FFD0" opacity=".7"/>`;
+ s+=`<ellipse cx="0" cy="6" rx="640" ry="34" fill="#000" opacity=".28"/>`;
+ // арки (за кузовом) и колёса
+ const wy=-R;
+ s+=`<g transform="translate(0,${low})">`;
+ if(m.spare)s+=`<rect x="${m.spare[0]-20}" y="${m.spare[1]-95}" width="60" height="190" rx="14" fill="${dk}" ${OL(6)}/>`;
+ s+=`<path d="${m.body}" fill="${col}" ${OL(8)}/>`;
+ s+=`<g clip-path="url(#${id}c)">`;
+ s+=`<rect x="-700" y="-170" width="1400" height="180" fill="#000" opacity=".16"/><rect x="-700" y="-520" width="1400" height="${520+m.belt-20}" fill="#fff" opacity=".07"/>`;
+ s+=`<path d="M-700,${m.belt+6} L700,${m.belt+6}" stroke="${lt}" stroke-width="10" opacity=".7"/>`;
+ if(m.clad)s+=`<rect x="-700" y="${m.clad[0]}" width="1400" height="40" fill="#2A2A30" opacity=".85"/>`;
+ if(m.strip)s+=`<rect x="-700" y="${m.strip}" width="1400" height="20" fill="#1E1E22"/>`;
+ if(o.rust){for(let i=0;i<9;i++){const x=[-520,-440,-250,-120,90,280,430,520,-330][i],y=[-90,-110,-80,-140,-75,-100,-120,-85,-250][i];s+=`<ellipse cx="${x}" cy="${y}" rx="${26+rnd(i)*26}" ry="${12+rnd(i+3)*10}" fill="#9A5226" opacity="${o.rust*0.9}"/><circle cx="${x+8}" cy="${y-3}" r="5" fill="#5A2A10" opacity="${o.rust}"/>`}}
+ if(o.dirt)s+=`<path d="M-700,0 L700,0 L700,-80 Q300,-110 0,-70 Q-300,-100 -700,-80Z" fill="#6A5A40" opacity="${o.dirt*0.55}"/>`;
+ s+=`</g>`;
+ for(const wx of m.wb)s+=`<path d="M${wx-R-22},${-m.clr+2} A${R+22},${R+22} 0 0 1 ${wx+R+22},${-m.clr+2} Z" fill="#141418"/>`;
+ for(const wx of m.wb)s+=`<path d="M${wx-R-24},${-m.clr} A${R+24},${R+24} 0 0 1 ${wx+R+24},${-m.clr}" fill="none" stroke="${m.flare?'#1E1E22':dk}" stroke-width="${m.flare?22:8}"/>`;
+ // окна
+ s+=`<path d="${m.dlo}" fill="#16131b" ${OL(5)}/>`;
+ m.glass.forEach(g=>{s+=`<path d="${g}" fill="url(#${id}g)"/>`});
+ s+=`<g clip-path="url(#${id}c)" opacity=".28">${[0,1,2].map(i=>`<path d="M${200-i*260},-480 L${260-i*260},-480 L${120-i*260},-250 L${60-i*260},-250Z" fill="#fff"/>`).join('')}</g>`;
+ if(o.tint)m.glass.forEach(g=>{s+=`<path d="${g}" fill="#000" opacity="${o.tint}"/>`});
+ if(m.rails)s+=`<rect x="${m.rails[0]}" y="${m.rails[2]}" width="${m.rails[1]-m.rails[0]}" height="12" rx="6" fill="#2A2A30" ${OL(4)}/><rect x="${m.rails[0]+20}" y="${m.rails[2]+8}" width="24" height="14" fill="#2A2A30"/><rect x="${m.rails[1]-44}" y="${m.rails[2]+8}" width="24" height="14" fill="#2A2A30"/>`;
+ if(m.drip)s+=`<path d="M200,${m.drip} L-560,${m.drip}" stroke="${dk}" stroke-width="6"/>`;
+ // швы, ручки, зеркало
+ if(m.fender)s+=`<path d="${m.fender}" fill="none" stroke="${lt}" stroke-width="8" stroke-linecap="round"/>`;
+ s+=`<path d="${m.doors}" fill="none" stroke="${shade(col,-0.55)}" stroke-width="4"/>`;
+ for(const [hx,hy] of m.handles)s+=`<rect x="${hx-32}" y="${hy-7}" width="64" height="15" rx="7" fill="${dk}" ${OL(3)}/>`;
+ s+=`<path d="${m.mirror}" fill="${col}" ${OL(5)}/>`;
+ // светотехника
+ const fog=o.fog||0;
+ s+=`<path d="${m.head}" fill="${fog>0.5?'#D8D0B0':'#EEF6FF'}" ${OL(5)}/>`;if(fog>0)s+=`<path d="${m.head}" fill="#B8A870" opacity="${fog*0.7}"/>`;
+ if(o.lights)s+=`<path d="M590,-215 L1300,-320 L1300,-40 Z" fill="#FFF6C8" opacity=".3"/>`;
+ s+=`<path d="${m.tail}" fill="#D8322C" ${OL(4)}/>`;
+ if(m.intake)s+=`<path d="${m.intake}" fill="#1E1E22" ${OL(3)}/>`;
+ if(m.fogl)s+=`<circle cx="${m.fogl[0]}" cy="${m.fogl[1]}" r="12" fill="#EEF6FF" ${OL(3)}/>`;
+ if(m.marker)s+=`<rect x="${m.marker[0]-14}" y="${m.marker[1]-5}" width="28" height="10" rx="4" fill="#F0A030"/>`;
+ if(m.blinker)s+=`<rect x="${m.blinker[0]-24}" y="${m.blinker[1]-12}" width="48" height="16" rx="5" fill="#F0A030" ${OL(3)}/>`;
+ if(m.bumperF)s+=`<path d="${m.bumperF}" fill="#1E1E22" ${OL(4)}/><path d="${m.bumperR}" fill="#1E1E22" ${OL(4)}/>`;
+ if(m.spare)s+=`<circle cx="${m.spare[0]}" cy="${m.spare[1]}" r="20" fill="#9AA3B5" ${OL(3)}/>`;
+ const ex=m.exhaust;s+=`<rect x="${ex[0]-30}" y="${ex[1]-8}" width="40" height="16" rx="7" fill="#B8BEC8" ${OL(3)}/>`;if(m.twin)s+=`<rect x="${ex[0]-30}" y="${ex[1]+10}" width="40" height="14" rx="6" fill="#B8BEC8" ${OL(3)}/>`;
+ if(m.badge==='R32')s+=`<g transform="translate(470,-150)"><rect x="-22" y="-12" width="44" height="22" rx="4" fill="#16131b"/>${txt(0,5,'R32',{size:14,weight:900,fill:'#E8E8EC'})}</g>`;
+ s+=`</g>`;
+ for(const wx of m.wb)s+=rimHD(wx,wy,R,o,m);
+ if(o.shine){for(let i=0;i<5;i++){const tw=(FRAME*0.07+i*0.2)%1,a=Math.max(0,Math.sin(tw*Math.PI*2))*o.shine,x=[-420,-60,260,470,-250][i],y=[-300,-420,-250,-200,-150][i]+low;s+=`<path d="M${x},${y-30*a} L${x+7*a},${y} L${x},${y+30*a} L${x-7*a},${y}Z M${x-30*a},${y} L${x},${y-7*a} L${x+30*a},${y} L${x},${y+7*a}Z" fill="#fff"/>`}}
+ if(o.smoke)for(let i=0;i<4;i++){const k2=(FRAME*0.03+i*0.25)%1;s+=`<circle cx="${m.exhaust[0]-40-k2*200}" cy="${m.exhaust[1]-k2*80}" r="${20+k2*50}" fill="#9A9AA2" opacity="${(1-k2)*0.5}"/>`}
+ if(o.steam)for(let i=0;i<5;i++){const k2=(FRAME*0.025+i*0.2)%1;s+=`<circle cx="${380+Math.sin(i*3+k2*4)*60}" cy="${-280-k2*260+low}" r="${30+k2*60}" fill="#F4F8FF" opacity="${(1-k2)*0.6*o.steam}"/>`}
+ return s+`</g>`;
+}
+// развал V8 сверху
+function vValley(t,o={}){let s=BG('#2A2E36')+`<rect x="40" y="420" width="1000" height="1180" rx="40" fill="#3A3E48" ${OL(8)}/>`;
+ for(const side of [-1,1])s+=`<rect x="${540+side*260-150}" y="560" width="300" height="760" rx="40" fill="#8A9098" ${OL(8)}/>`+[0,1,2,3].map(i=>`<circle cx="${540+side*260}" cy="${650+i*180}" r="40" fill="#5A606C" ${OL(5)}/>`).join('');
+ s+=`<rect x="420" y="560" width="240" height="760" fill="#1E1E22"/>`;
+ const pc=o.newPipes?'#C9CED6':'#E8DCC0';
+ for(let i=0;i<3;i++){const x=470+i*70;s+=`<rect x="${x-18}" y="580" width="36" height="720" rx="18" fill="${pc}" ${OL(5)}/>`;
+  if(!o.newPipes&&i===1)s+=`<path d="M${x-14},900 l10,20 l-8,16 l12,18" stroke="#16131b" stroke-width="6" fill="none"/>`}
+ if(!o.newPipes&&o.leak){for(let i=0;i<5;i++){const k=(t*0.8+i*0.2)%1;s+=`<ellipse cx="${540+Math.sin(i*2)*20}" cy="${940+k*380}" rx="${10+k*6}" ry="${16+k*10}" fill="#4ADB7A" opacity="${1-k*0.5}"/>`}s+=`<ellipse cx="540" cy="1330" rx="110" ry="26" fill="#4ADB7A" opacity=".8"/>`}
+ if(o.intake)s+=`<rect x="${o.intake>0.5?140:330}" y="${o.intake>0.5?380:520}" width="420" height="${o.intake>0.5?120:820}" rx="40" fill="#2A2A30" opacity="${o.intake>0.5?0.9:1}" ${OL(8)}/>`;
+ return s}
