@@ -798,12 +798,13 @@ def _torso(p, who, P, B, col, pose=None):
                 c.move_to(s * 16, -740)
                 c.line_to(s * 20, -640)
                 p.line(4, col=(0.9, 0.9, 0.9))
-            for (bx, by, r) in [(-50, -640, 22), (-30, -610, 14), (-64, -600, 10), (30, -560, 12), (44, -540, 8), (-10, -470, 9)]:
-                c.arc(bx, by, r, 0, 6.3)
-                p.fill(P["blood"], 0.92)
-            c.move_to(-50, -640)
-            c.line_to(-46, -580)
-            p.line(5, col=P["blood"])
+            if pose is None or pose.blood:
+                for (bx, by, r) in [(-50, -640, 22), (-30, -610, 14), (-64, -600, 10), (30, -560, 12), (44, -540, 8), (-10, -470, 9)]:
+                    c.arc(bx, by, r, 0, 6.3)
+                    p.fill(P["blood"], 0.92)
+                c.move_to(-50, -640)
+                c.line_to(-46, -580)
+                p.line(5, col=P["blood"])
         if who == "VICTOR" and not p.sil:
             for by in (-700, -640, -580, -520, -460):
                 c.arc(0, by, 4, 0, 6.3)
