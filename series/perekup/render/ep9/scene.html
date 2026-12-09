@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;padding:0;background:#000;overflow:hidden}svg{display:block}</style>
+</head><body><div id="root"></div>
+<script src="subs.js"></script>
+<script>
+// Покадровый 2D-рендер (SVG), 1080x1920.
+const W=1080,H=1920,FPS=24;
+const K='#16131b';
+const OL=(w=8)=>`stroke="${K}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
+const C={mustard:'#D9A43B',mustardD:'#B8862C',skin:'#EDC29C',skinD:'#D6A07C',hair:'#4A2E22',brow:'#3A2318',
+ jeans:'#2E4A78',tee:'#454B57',navy:'#0F1B33',navy2:'#17264A',navy3:'#22365E',warm:'#FFD36B',blue:'#8EC5FF',
+ cat:'#8E919B',catD:'#5F626C',lev:'#24427A'};
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease=t=>{t=clamp(t);return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2};
+const prog=(t,a,b)=>ease((t-a)/(b-a));
+const rnd=i=>{const x=Math.sin(i*12.9898+78.233)*43758.5453;return x-Math.floor(x)};
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+let FRAME=0;
+
+function limb(x1,y1,cx,cy,x2,y2,col,w){const d=`M${x1},${y1} Q${cx},${cy} ${x2},${y2}`;
+ return `<path d="${d}" fill="none" stroke="${K}" stroke-width="${w+16}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`}
+function wrap(str,max){const words=str.split(' ');const lines=[];let cur='';
+ for(const w of words){if((cur+' '+w).trim().length>max&&cur){lines.push(cur);cur=w}else cur=(cur+' '+w).trim()}
+ if(cur)lines.push(cur);return lines}
+function txt(x,y,s,{size=40,fill='#fff',weight=700,anchor='middle',family='Inter',stroke=null,sw=0,extra=''}={}){
+ return `<text x="${x}" y="${y}" font-family="${family}" font-weight="${weight}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" ${stroke?`stroke="${stroke}" stroke-width="${sw}" paint-order="stroke" stroke-linejoin="round"`:''} ${extra}>${esc(s)}</text>`}
+
+// ---------- ПЕРСОНАЖИ ----------
+const STUB=[];for(let i=0;i<90;i++){const a=lerp(0.12*Math.PI,0.88*Math.PI,rnd(i+1));const k=lerp(0.62,0.95,rnd(i+300));
+ const x=Math.cos(a)*150*k,y=Math.sin(a)*182*k;if(Math.abs(x)<48&&y>85&&y<130)continue;if(y<55)continue;STUB.push([x,y])}
+
+function mark(o){
+ const open=o.open??1,P=o.pupil??1,lk=o.look||[0,0],T=(o.turn||0)*38,br=o.brow||0,id=o.id||'m';
+ let s=`<g transform="translate(${o.x},${o.y}) rotate(${o.rot||0}) scale(${o.s||1})">`;
+ const BODY=o.lev?'#2B2E35':C.mustard;
+ s+=`<path d="M-185,250 C-215,165 -120,128 0,138 C120,128 215,165 185,250 C120,290 -120,290 -185,250Z" fill="${o.lev?'#1F2228':C.mustardD}" ${OL()}/>`;
+ s+=`<path d="M-345,760 C-350,430 -272,288 -130,246 L130,246 C272,288 350,430 345,760Z" fill="${BODY}" ${OL()}/>`;
+ s+=`<path d="M-62,247 L0,320 L62,247Z" fill="${o.lev?'#1F4E5A':C.tee}" ${OL()}/>`;
+ s+=`<path d="M-160,252 C-110,305 110,305 160,252" fill="none" ${OL(7)}/>`;
+ if(!o.lev)for(const sx of [-1,1])s+=`<path d="M${sx*46},286 L${sx*52},396" stroke="${K}" stroke-width="15" stroke-linecap="round"/><path d="M${sx*46},286 L${sx*52},396" stroke="#F4E6C4" stroke-width="7" stroke-linecap="round"/>`;
+ s+=`<path d="M-160,575 L160,575" fill="none" ${OL(7)}/>`;
+ s+=`<rect x="-50" y="118" width="100" height="145" rx="24" fill="${C.skinD}" ${OL()}/>`;
+ s+=`<ellipse cx="-148" cy="12" rx="26" ry="42" fill="${C.skin}" ${OL()}/><ellipse cx="148" cy="12" rx="26" ry="42" fill="${C.skin}" ${OL()}/>`;
+ s+=`<ellipse cx="0" cy="0" rx="150" ry="182" fill="${C.skin}" ${OL()}/>`;
+ if(!o.lev)s+=`<g fill="#7A5644" opacity=".38">${STUB.map(p=>`<circle cx="${(p[0]+T*0.4).toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.2"/>`).join('')}</g>`;
+ s+=`<g transform="translate(${T},0)">`;
+ for(const sx of [-1,1]){
+  s+=`<path d="M${sx*60-34},32 Q${sx*60},48 ${sx*60+34},32" fill="none" stroke="#9C7484" stroke-width="7" stroke-linecap="round" opacity=".75"/>`;
+  const ry=Math.max(2,32*open);
+  s+=`<ellipse cx="${sx*60}" cy="-2" rx="40" ry="${ry}" fill="#fff" ${OL(6)}/>`;
+  if(open>0.25){s+=`<clipPath id="ec${sx}${id}"><ellipse cx="${sx*60}" cy="-2" rx="38" ry="${ry-2}"/></clipPath><g clip-path="url(#ec${sx}${id})"><circle cx="${sx*60+lk[0]}" cy="${-2+lk[1]}" r="${19*P}" fill="#3B2416"/><circle cx="${sx*60+lk[0]+6*P}" cy="${-9+lk[1]}" r="${Math.max(3,6*P)}" fill="#fff"/></g>`}
+  else s+=`<path d="M${sx*60-36},-2 Q${sx*60},10 ${sx*60+36},-2" fill="none" ${OL(6)}/>`;
+  s+=`<g transform="translate(${sx*62},${-62-(o.browUp||0)}) rotate(${sx*br})"><rect x="-44" y="-11" width="88" height="22" rx="11" fill="${C.brow}"/></g>`;
+ }
+ s+=`<path d="M-4,40 Q16,62 -8,72" fill="none" stroke="${K}" stroke-width="6" stroke-linecap="round"/>`;
+ const m=o.mouth||'flat';
+ if(m==='flat')s+=`<path d="M-32,114 Q0,120 32,112" fill="none" stroke="${K}" stroke-width="7" stroke-linecap="round"/>`;
+ if(m==='tense')s+=`<path d="M-30,116 L30,110" fill="none" stroke="${K}" stroke-width="7" stroke-linecap="round"/>`;
+ if(m==='open')s+=`<ellipse cx="0" cy="116" rx="17" ry="15" fill="#5A2A2A" ${OL(6)}/>`;
+ s+=`</g>`;
+ if(!o.lev)s+=`<path d="M${48+T*0.6},152 L${68+T*0.6},136" stroke="#FFF3EA" stroke-width="6" stroke-linecap="round"/>`;
+ if(o.lev)s+=`<path d="M-162,10 C-192,-150 -100,-234 10,-226 C137,-218 194,-140 162,10 C150,-70 110,-122 0,-132 C-110,-122 -150,-70 -162,10Z" fill="${C.hair}" ${OL()}/><path d="M-90,-150 Q0,-190 90,-150 M-60,-180 Q10,-205 80,-178" fill="none" stroke="#2C1A12" stroke-width="6" stroke-linecap="round"/>`;
+ else s+=`<path d="M-162,10 C-192,-150 -100,-234 10,-226 C137,-218 194,-140 162,10 C152,-72 126,-112 80,-126 C40,-94 -40,-60 -102,-36 C-130,-24 -150,-8 -162,10Z" fill="${C.hair}" ${OL()}/>`;
+ if(!o.lev)s+=`<path d="M-30,-196 Q24,-176 46,-140 M38,-208 Q92,-184 112,-150 M-90,-170 Q-50,-150 -40,-110" fill="none" stroke="#2C1A12" stroke-width="6" stroke-linecap="round"/>`;
+ const a=o.arm;
+ if(a==='phone'){
+  s+=limb(-285,390,-255,575,-75,470,C.mustard,92);
+  s+=`<g transform="translate(-60,330) rotate(${o.phoneRot??-8})"><rect x="-64" y="-112" width="128" height="224" rx="22" fill="#1C1F27" ${OL()}/><circle cx="-30" cy="-80" r="10" fill="#444"/><circle cx="-30" cy="-50" r="7" fill="#444"/></g>`;
+  if(o.watchR)s+=`<g transform="translate(-128,500) rotate(-30)"><rect x="-28" y="-62" width="56" height="124" rx="12" fill="#111"/><rect x="-17" y="-25" width="34" height="50" rx="6" fill="#33404f"/></g>`;
+  s+=`<ellipse cx="-58" cy="452" rx="50" ry="42" fill="${C.skin}" ${OL()}/><path d="M-90,430 Q-70,420 -50,428" fill="none" ${OL(5)}/>`;
+ }
+ if(a==='chin'){
+  const hx=lerp(260,92,o.armP??1),hy=lerp(700,212,o.armP??1);
+  s+=limb(290,760,300,430,hx,hy,C.mustard,92);
+  if((o.armP??1)>0.6)s+=`<g transform="translate(${hx+60},${hy+66}) rotate(-128)"><rect x="-26" y="-60" width="52" height="120" rx="12" fill="#111"/><rect x="-16" y="-24" width="32" height="48" rx="6" fill="#33404f"/></g>`;
+  s+=`<ellipse cx="${hx-18}" cy="${hy-14}" rx="46" ry="40" fill="${C.skin}" ${OL()}/><path d="M${hx-40},${hy-40} Q${hx-30},${hy-62} ${hx-10},${hy-52}" fill="none" ${OL(6)}/>`;
+ }
+ if(a==='ear'){
+  s+=limb(-285,400,-360,200,-200,60,C.mustard,92);
+  s+=`<g transform="translate(-178,10) rotate(-18)"><rect x="-40" y="-100" width="80" height="170" rx="16" fill="#1C1F27" ${OL()}/></g>`;
+  s+=`<ellipse cx="-195" cy="70" rx="46" ry="42" fill="${C.skin}" ${OL()}/>`;
+ }
+ if(a==='laptop'){
+  s+=limb(-290,420,-270,620,-150,600,C.mustard,92)+limb(290,420,270,620,150,600,C.mustard,92);
+  s+=`<path d="M-280,340 L280,340 L262,660 L-262,660Z" fill="#7C8494" ${OL()}/><circle cx="0" cy="495" r="24" fill="#99A1B1" ${OL(5)}/>`;
+ }
+ s+=`</g>`;return s;
+}
+
+function cat(o){
+ const L=(o.look||0)*16,h=o.hiss||0,ta=o.tail||0,op=o.open??1;
+ let s=`<g transform="translate(${o.x},${o.y}) scale(${o.s||1})">`;
+ const td=`M90,180 C${200+ta*40},170 ${215+ta*60},${40-h*80} ${165+ta*80},${-10-h*130}`;
+ s+=`<path d="${td}" fill="none" stroke="${K}" stroke-width="46" stroke-linecap="round"/><path d="${td}" fill="none" stroke="${C.cat}" stroke-width="30" stroke-linecap="round"/>`;
+ const by=-20-h*45;
+ s+=`<path d="M-118,212 C-142,60 -82,${by} 0,${by} C82,${by} 142,60 118,212Z" fill="${C.cat}" ${OL()}/>`;
+ if(h>0)for(let i=0;i<9;i++){const a=Math.PI*(0.12+0.76*i/8);const x=-Math.cos(a)*112,y=by+70-Math.sin(a)*75;s+=`<path d="M${x-11},${y+8} L${x},${y-26*h} L${x+11},${y+8}Z" fill="${C.cat}" ${OL(5)}/>`}
+ s+=`<path d="M-62,70 Q-42,92 -62,112 M62,70 Q42,92 62,112" fill="none" stroke="${C.catD}" stroke-width="11" stroke-linecap="round"/>`;
+ s+=`<path d="M-42,60 Q0,130 42,60 Q0,95 -42,60Z" fill="#E9ECF1"/>`;
+ s+=`<ellipse cx="-46" cy="210" rx="36" ry="21" fill="#F2F4F7" ${OL()}/><ellipse cx="46" cy="210" rx="36" ry="21" fill="#F2F4F7" ${OL()}/>`;
+ s+=`<g transform="translate(${L*0.7},${by-48}) rotate(${L*0.7})">`;
+ s+=`<path d="M-82,-38 L-72,-134 L-20,-76Z" fill="${C.cat}" ${OL()}/><path d="M-68,-58 L-63,-110 L-35,-74Z" fill="#E9A3A8"/>`;
+ s+=`<path d="M82,-38 L74,-132 L60,-106 L47,-116 L20,-76Z" fill="${C.cat}" ${OL()}/>`;
+ s+=`<ellipse cx="0" cy="-8" rx="98" ry="84" fill="${C.cat}" ${OL()}/>`;
+ s+=`<path d="M-22,-86 L-15,-60 M0,-92 L0,-62 M22,-86 L15,-60" stroke="${C.catD}" stroke-width="9" stroke-linecap="round"/>`;
+ for(const sx of [-1,1]){s+=`<ellipse cx="${sx*37+L}" cy="-16" rx="23" ry="${Math.max(3,27*op)}" fill="#C8E04A" ${OL(6)}/>`;if(op>.3)s+=`<ellipse cx="${sx*37+L*1.4}" cy="-16" rx="${h>0.2?3:5}" ry="20" fill="#111"/>`}
+ s+=`<path d="M${-11+L},16 L${11+L},16 L${L},28Z" fill="#E58A93" ${OL(4)}/>`;
+ if(h>0.2)s+=`<path d="M${-32+L},36 Q${L},74 ${32+L},36Z" fill="#5A1E24" ${OL(5)}/><path d="M${-22+L},38 L${-16+L},53 L${-10+L},39Z M${10+L},39 L${16+L},53 L${22+L},38Z" fill="#fff"/>`;
+ else s+=`<path d="M${-17+L},36 Q${-8+L},44 ${L},32 Q${8+L},44 ${17+L},36" fill="none" stroke="${K}" stroke-width="5" stroke-linecap="round"/>`;
+ s+=`<path d="M-62,22 L-124,8 M-62,34 L-122,44 M62,22 L124,8 M62,34 L122,44" stroke="#E3E6EE" stroke-width="3"/>`;
+ s+=`</g></g>`;return s;
+}
+
+function toyCar(x,y,s,col,rot=0){return `<g transform="translate(${x},${y}) rotate(${rot}) scale(${s})"><path d="M-50,0 L-40,-26 L-14,-30 L0,-50 L30,-50 L42,-28 L52,-24 L54,0Z" fill="${col}" ${OL(6)}/><rect x="-4" y="-44" width="24" height="16" rx="3" fill="#CFE8FF" ${OL(4)}/><circle cx="-26" cy="4" r="14" fill="#222" ${OL(5)}/><circle cx="30" cy="4" r="14" fill="#222" ${OL(5)}/></g>`}
+
+function kid(o){
+ const T=(o.turn||0)*30,ad=o.arm||0,tee=o.tee||'#F2C443';
+ let s=`<g transform="translate(${o.x},${o.y}) scale(${o.s||1})">`;
+ s+=`<path d="M-74,168 L64,168 L74,252 L-84,252Z" fill="#3A5C8C" ${OL()}/>`;
+ s+=`<path d="M-86,246 L86,246 L96,292 L-96,292Z" fill="${C.skin}" ${OL()}/>`;
+ s+=`<path d="M-92,182 C-102,62 -72,22 0,22 C72,22 102,62 92,182Z" fill="${tee}" ${OL()}/>`;
+ const hx=lerp(122,160,ad),hy=lerp(175,265,ad);
+ s+=limb(55,62,112,120,hx,hy-12,tee,46);
+ s+=toyCar(hx+8,hy+30,0.9,'#F2C443',8);
+ s+=`<circle cx="${hx}" cy="${hy}" r="26" fill="${C.skin}" ${OL()}/>`;
+ s+=`<rect x="-26" y="-12" width="52" height="42" fill="${C.skin}" ${OL()}/>`;
+ s+=`<circle cx="0" cy="-72" r="80" fill="${C.skin}" ${OL()}/>`;
+ s+=`<g transform="translate(${T},0)"><circle cx="-26" cy="-62" r="9" fill="#2A1A10"/><circle cx="26" cy="-62" r="9" fill="#2A1A10"/><path d="M-24,-30 Q0,-8 24,-30" fill="none" stroke="${K}" stroke-width="6" stroke-linecap="round"/><circle cx="-46" cy="-38" r="11" fill="#F08A7A" opacity=".55"/><circle cx="46" cy="-38" r="11" fill="#F08A7A" opacity=".55"/></g>`;
+ s+=`<path d="M-86,-80 C-92,-176 92,-176 86,-80Z" fill="#5A3826" ${OL()}/>`;
+ s+=`</g>`;return s;
+}
+
+// детский рисунок: синий (Лев) слева, жёлтый (Марк) справа
+function stickBoy(x,y,col,s=1){return `<g transform="translate(${x},${y}) scale(${s})" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><circle cx="0" cy="-90" r="30"/><path d="M-28,-104 Q0,-136 28,-104"/><path d="M0,-60 L0,20 M0,-30 L-40,-6 M0,-30 L40,-6 M0,20 L-26,80 M0,20 L26,80"/></g>`}
+function childDrawing(o){ // x,y (center), s, cut(0..1), scribble(bool)
+ const w=600,h=440;let s=`<g transform="translate(${o.x},${o.y}) rotate(${o.rot||0}) scale(${o.s||1})">`;
+ const paper=`<rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" fill="#F3E7C4" ${OL(6)}/>`;
+ let inner='';
+ inner+=`<path d="M-290,110 Q-150,90 0,112 T290,104 L290,214 L-290,214Z" fill="#6FA8DC" opacity=".85"/>`;
+ inner+=`<path d="M-280,130 Q-200,120 -120,134 M-60,160 Q40,150 120,166 M150,190 Q220,180 280,192" stroke="#3D7BC0" stroke-width="6" fill="none"/>`;
+ inner+=`<path d="M-230,100 L160,100 L160,124 L-230,124Z" fill="#9A6234" stroke="#6B4020" stroke-width="5"/>`;
+ for(let i=0;i<6;i++)inner+=`<path d="M${-210+i*70},124 L${-210+i*70},190" stroke="#6B4020" stroke-width="8"/>`;
+ inner+=`<circle cx="220" cy="-140" r="44" fill="#F7C52E" stroke="#E89B12" stroke-width="5"/>`;
+ for(let i=0;i<10;i++){const a=i/10*Math.PI*2;inner+=`<path d="M${220+Math.cos(a)*58},${-140+Math.sin(a)*58} L${220+Math.cos(a)*80},${-140+Math.sin(a)*80}" stroke="#F7B32E" stroke-width="6" stroke-linecap="round"/>`}
+ inner+=stickBoy(-110,28,'#2B4FA0')+stickBoy(40,28,'#E9B526');
+ inner+=`<path d="M-70,8 L0,8" stroke="#888" stroke-width="7" stroke-linecap="round"/>`;
+ if(o.scribble)inner+=`<path d="M-160,-110 L-60,-90 L-170,-60 L-50,-40 L-165,-10 L-55,10 L-160,40 L-60,60 L-150,90 L-70,110" stroke="#111" stroke-width="12" fill="none" stroke-linejoin="round" opacity=".92"/>`;
+ inner+=`<g font-family="Inter" font-weight="900" font-size="40" fill="#C0392B"><text x="-250" y="-160" transform="rotate(-6 -250 -160)">МАРК</text><text x="-120" y="-168" transform="rotate(4 -120 -168)">+</text><text x="-80" y="-160" transform="rotate(-3 -80 -160)">ЛЕВ</text></g>`;
+ const cut=o.cut||0;
+ if(cut>0){
+  // правая часть остаётся; левая (с Львом и подписью) падает
+  const fall=cut;
+  s+=`<clipPath id="cR"><rect x="-20" y="${-h/2-10}" width="${w/2+40}" height="${h+20}"/></clipPath><clipPath id="cL"><rect x="${-w/2-10}" y="${-h/2-10}" width="${w/2-10}" height="${h+20}"/></clipPath>`;
+  s+=`<g clip-path="url(#cR)">${paper}${inner}<path d="M-20,${-h/2} L-20,${h/2}" stroke="${K}" stroke-width="6"/></g>`;
+  if(fall<1)s+=`<g opacity="${1-fall}" transform="translate(${-30*fall},${700*fall*fall}) rotate(${-25*fall})"><g clip-path="url(#cL)">${paper}${inner}</g></g>`;
+ } else s+=paper+inner;
+ s+=`</g>`;return s;
+}
+
+// пузырь мессенджера
+function bubble(x,y,text,{max=20,size=44,fill=C.blue,col='#0C1A30',scale=1,anchor='left'}={}){
+ const lines=wrap(text,max);const lw=Math.max(...lines.map(l=>l.length));
+ const bw=Math.min(lw*size*0.56+60,900),bh=lines.length*size*1.28+40;const bx=anchor==='left'?x:x-bw;
+ let s=`<g transform="translate(${bx},${y}) scale(${scale})" >`;
+ s+=`<rect x="0" y="0" width="${bw}" height="${bh}" rx="34" fill="${fill}" ${OL(6)}/>`;
+ lines.forEach((l,i)=>s+=txt(30,40+size*0.9+i*size*1.28-10,l,{size,fill:col,weight:600,anchor:'start'}));
+ s+=`</g>`;return {svg:s,h:bh*scale,w:bw*scale};
+}
+function avatar(x,y,r){return `<g transform="translate(${x},${y})"><circle r="${r}" fill="#F3E7C4" ${OL(5)}/><g transform="scale(${r/130})">${stickBoy(-35,60,'#2B4FA0',0.9)}${stickBoy(35,60,'#E9B526',0.9)}</g></g>`}
+
+function phoneFrame(inner,{x=540,y=930,w=820,h=1520,rot=-2}={}){
+ return `<g transform="translate(${x},${y}) rotate(${rot})"><rect x="${-w/2-26}" y="${-h/2-26}" width="${w+52}" height="${h+52}" rx="90" fill="#121419" ${OL(10)}/>
+ <clipPath id="pclip"><rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx="66"/></clipPath>
+ <g clip-path="url(#pclip)"><g transform="translate(${-w/2},${-h/2})">${inner}</g></g>
+ <rect x="-70" y="${-h/2+18}" width="140" height="38" rx="19" fill="#000"/></g>`}
+function chatScreen(w,h,items){ // items: svg strings already positioned
+ let s=`<rect width="${w}" height="${h}" fill="#0E1626"/>`;
+ s+=`<rect width="${w}" height="190" fill="#16223A"/>`;
+ s+=txt(70,60,'03:17',{size:30,weight:700,anchor:'start'});
+ s+=`<path d="M48,132 L28,112 L48,92" fill="none" stroke="${C.blue}" stroke-width="7" stroke-linecap="round"/>`;
+ s+=avatar(130,120,44);
+ s+=txt(200,118,'Лев',{size:42,weight:800,anchor:'start'})+txt(200,158,'в сети',{size:26,fill:'#7FA6D9',weight:500,anchor:'start'});
+ s+=`<g opacity=".06">${[...Array(14)].map((_,i)=>`<circle cx="${(i*137)%w}" cy="${260+(i*211)%(h-300)}" r="40" fill="#fff"/>`).join('')}</g>`;
+ return s+items.join('');
+}
+function hand(x,y,rot,watch){ // рука держит телефон снизу
+ let s=`<g transform="translate(${x},${y}) rotate(${rot})">`;
+ s+=limb(0,420,0,200,10,40,C.mustard,150);
+ if(watch)s+=`<rect x="-70" y="70" width="150" height="46" rx="12" fill="#111"/><rect x="-20" y="66" width="50" height="54" rx="8" fill="#33404f"/>`;
+ s+=`<ellipse cx="10" cy="0" rx="84" ry="72" fill="${C.skin}" ${OL()}/><path d="M60,-40 Q110,-90 90,-130 Q70,-140 50,-100 Q40,-70 30,-50" fill="${C.skin}" ${OL()}/>`;
+ s+=`</g>`;return s;
+}
+function popup(text,t0,t){ // уведомление сверху
+ if(t<t0)return '';const k=prog(t,t0,t0+0.25);const y=lerp(-260,150,k);
+ const lines=wrap(text,26);const hh=110+lines.length*52;
+ let s=`<g transform="translate(70,${y})"><rect width="940" height="${hh}" rx="44" fill="#E9F2FF" ${OL(7)}/>${avatar(80,80,46)}`;
+ s+=txt(150,76,'Лев',{size:40,weight:800,fill:'#0C1A30',anchor:'start'})+txt(880,76,'сейчас',{size:28,weight:500,fill:'#5C6B85',anchor:'end'});
+ lines.forEach((l,i)=>s+=txt(150,132+i*52,l,{size:40,weight:500,fill:'#0C1A30',anchor:'start'}));
+ return s+`</g>`;
+}
+const overlay=(col,op,mode='multiply')=>`<rect x="-3000" y="-3000" width="7000" height="8000" fill="${col}" opacity="${op}" style="mix-blend-mode:${mode}"/>`;
+const glow=(cx,cy,rx,ry,grad,op=1)=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#${grad})" opacity="${op}" style="mix-blend-mode:screen"/>`;
+
+// ---------- ФОНЫ ----------
+function room(){ // однушка ночью
+ let s=`<rect x="-400" y="-400" width="1900" height="2800" fill="#2A3B63"/>`;
+ s+=`<rect x="-400" y="1350" width="1900" height="1200" fill="#3A3346"/>`;
+ // окно и шторы
+ s+=`<rect x="600" y="180" width="380" height="520" fill="#0C1430" ${OL()}/><circle cx="880" cy="290" r="40" fill="#E8EEF8" opacity=".85"/>`;
+ s+=`<path d="M790,180 L790,700 M600,440 L980,440" stroke="${K}" stroke-width="10"/>`;
+ s+=`<path d="M560,150 Q600,420 570,740 L640,740 Q660,420 630,150Z" fill="#C46A2E" ${OL()}/><path d="M1020,150 Q980,420 1010,740 L940,740 Q920,420 950,150Z" fill="#C46A2E" ${OL()}/>`;
+ s+=`<rect x="560" y="700" width="460" height="34" fill="#E5D3B5" ${OL()}/>`;
+ for(const [px,col] of [[640,'#A0522D'],[760,'#8B4A2B'],[900,'#B5651D']]){s+=`<path d="M${px-30},700 L${px-24},640 L${px+24},640 L${px+30},700Z" fill="${col}" ${OL(6)}/>`;for(let i=0;i<4;i++){const a=-150+i*40;s+=`<ellipse cx="${px+Math.cos(a*Math.PI/180)*40}" cy="${620+Math.sin(a*Math.PI/180)*40}" rx="16" ry="40" transform="rotate(${a+90} ${px+Math.cos(a*Math.PI/180)*40} ${620+Math.sin(a*Math.PI/180)*40})" fill="#4E8A4A" ${OL(5)}/>`}}
+ // книжная полка
+ s+=`<rect x="40" y="260" width="360" height="620" fill="#6B4A30" ${OL()}/>`;
+ for(let r=0;r<4;r++){s+=`<rect x="58" y="${280+r*150}" width="324" height="130" fill="#4A3020"/>`;let x=64;for(let i=0;i<8;i++){const bw=24+rnd(r*9+i)*16,bh=80+rnd(r*7+i+3)*40;const cols=['#B5452F','#D9A43B','#3E6B8C','#6E8B3D','#8C5A9E','#C9785A'];s+=`<rect x="${x}" y="${280+r*150+130-bh}" width="${bw}" height="${bh}" fill="${cols[(r+i)%6]}" ${OL(4)}/>`;x+=bw+4;if(x>360)break}}
+ // торшер
+ s+=`<path d="M470,560 L540,560 L560,660 L450,660Z" fill="#E7C27A" ${OL()}/><path d="M505,660 L505,1350" stroke="${K}" stroke-width="10"/>`;
+ return s;
+}
+function sofa(){
+ let s=`<rect x="-200" y="1300" width="1480" height="900" rx="80" fill="#55658A" ${OL()}/>`;
+ s+=`<rect x="-200" y="1180" width="1480" height="200" rx="70" fill="#64769C" ${OL()}/>`;
+ return s;
+}
+
+// ---------- «ТЫ СБЕЖАЛА ИЗ СЕВЕРНОЙ КОРЕИ»: персонажи и фоны ----------
+const scenes=[];function S(a,b,fn){if(b>a)scenes.push({a,b,fn})}
+const HK='#1B1A22';
+const P={ // персонажи: волосы, одежда
+ minso:{hair:HK,coat:'#6E7A4E',coatD:'#57613C',inner:'#B7463E',style:'bangs',quilt:true},
+ minso2:{hair:HK,coat:'#3D4A5C',coatD:'#2E3846',inner:'#B7463E',style:'bangs'},
+ mom:{hair:'#2A2228',coat:'#5D6E87',coatD:'#475670',inner:'#D8C3A0',style:'bun',age:1},
+ li:{hair:'#3A2420',coat:'#7A2E5A',coatD:'#5E2246',inner:'#E8C14E',style:'perm',lips:'#C8323C'},
+ old:{hair:'#C9C9CF',coat:'#4A3F3A',coatD:'#3A312D',inner:'#8E9C7A',style:'bun',age:2,glasses:true},
+ hr:{hair:HK,coat:'#4B4F57',coatD:'#3A3D44',inner:'#2E5A8C',style:'bob',scarf:'#C8323C'},
+ boy:{hair:HK,coat:'#3E6B8E',coatD:'#2F546F',inner:'#E8C14E',style:'boy'},
+ police:{hair:HK,coat:'#55613F',coatD:'#434D31',inner:'#C9B98A',style:'short',cap:'#3F4A2E'},
+ laopol:{hair:HK,coat:'#5A4A30',coatD:'#46391F',inner:'#C9B98A',style:'short',cap:'#3A2F1C'},
+ guard:{hair:HK,coat:'#55613F',coatD:'#434D31',inner:'#C9B98A',style:'short',cap:'#3F4A2E',ushanka:true},
+ pak:{hair:'#9A9AA2',coat:'#2B2F3A',coatD:'#1F222A',inner:'#E9ECF1',style:'short',glasses:true,tie:'#8C2A2A',age:1},
+ farmer:{hair:HK,coat:'#7A6A4E',coatD:'#5E513A',inner:'#C9B98A',style:'short'}
+};
+const SK='#EEC9A4',SKD='#D8AC86';
+function person(o){
+ const p={...P[o.who||'minso'],...(o.mod||{})};const id=o.id||('p'+(o.who||'m'));
+ const op=o.open??1,lk=o.look||[0,0],T=(o.turn||0)*30,br=o.brow||0,m=o.mouth||'flat';
+ let s=`<g transform="translate(${o.x},${o.y}) rotate(${o.rot||0}) scale(${(o.flip?-1:1)*(o.s||1)},${o.s||1})">`;
+ // волосы сзади
+ if(p.style==='bangs')s+=`<path d="M-178,-10 C-200,-210 200,-210 178,-10 L184,190 Q120,215 90,170 L-90,170 Q-120,215 -184,190Z" fill="${p.hair}" ${OL()}/>`;
+ if(p.style==='bob')s+=`<path d="M-176,-10 C-196,-205 196,-205 176,-10 L172,120 Q100,150 60,110 L-60,110 Q-100,150 -172,120Z" fill="${p.hair}" ${OL()}/>`;
+ if(p.style==='bun')s+=`<circle cx="0" cy="-215" r="62" fill="${p.hair}" ${OL()}/>`;
+ // тело
+ if(!o.noBody){
+  s+=`<path d="M-345,780 C-350,440 -272,292 -130,250 L130,250 C272,292 350,440 345,780Z" fill="${p.coat}" ${OL()}/>`;
+  if(p.quilt)for(let i=0;i<4;i++)s+=`<path d="M${-330+i*6},${420+i*95} Q0,${450+i*95} ${330-i*6},${420+i*95}" fill="none" stroke="${p.coatD}" stroke-width="9"/>`;
+  s+=`<path d="M-70,250 L0,${p.tie?420:340} L70,250Z" fill="${p.inner}" ${OL()}/>`;
+  if(p.tie)s+=`<path d="M-14,262 L14,262 L22,400 L0,430 L-22,400Z" fill="${p.tie}" ${OL(5)}/>`;
+  if(p.coat==='#2B2F3A'||p.cap)s+=`<path d="M-130,250 L-40,470 M130,250 L40,470" stroke="${K}" stroke-width="7"/>`;
+  if(p.scarf)s+=`<path d="M-150,240 Q0,310 150,240 L150,290 Q0,360 -150,290Z" fill="${p.scarf}" ${OL()}/><path d="M60,300 L90,460 L30,460Z" fill="${p.scarf}" ${OL()}/>`;
+ }
+ s+=`<rect x="-48" y="120" width="96" height="140" rx="24" fill="${SKD}" ${OL()}/>`;
+ s+=`<ellipse cx="-150" cy="14" rx="24" ry="40" fill="${SK}" ${OL()}/><ellipse cx="150" cy="14" rx="24" ry="40" fill="${SK}" ${OL()}/>`;
+ s+=`<ellipse cx="0" cy="0" rx="152" ry="180" fill="${SK}" ${OL()}/>`;
+ if(p.age===2)s+=`<path d="M-120,70 Q-100,90 -80,80 M120,70 Q100,90 80,80 M-40,-90 Q0,-100 40,-90" fill="none" stroke="#B08868" stroke-width="5" stroke-linecap="round"/>`;
+ s+=`<g transform="translate(${T},0)">`;
+ for(const sx of [-1,1]){
+  const ry=Math.max(2,26*op);
+  s+=`<ellipse cx="${sx*58}" cy="4" rx="38" ry="${ry}" fill="#fff" ${OL(6)}/>`;
+  if(op>0.25)s+=`<clipPath id="e${sx}${id}"><ellipse cx="${sx*58}" cy="4" rx="36" ry="${ry-2}"/></clipPath><g clip-path="url(#e${sx}${id})"><circle cx="${sx*58+lk[0]}" cy="${4+lk[1]}" r="${17*(o.pupil??1)}" fill="#24160E"/><circle cx="${sx*58+lk[0]+6}" cy="${-3+lk[1]}" r="5" fill="#fff"/></g>`;
+  else s+=`<path d="M${sx*58-34},4 Q${sx*58},16 ${sx*58+34},4" fill="none" ${OL(6)}/>`;
+  s+=`<g transform="translate(${sx*60},${-52-(o.browUp||0)}) rotate(${sx*br})"><rect x="-40" y="-9" width="80" height="18" rx="9" fill="${p.age===2?'#9A9AA2':'#2A1A14'}"/></g>`;
+  if(p.glasses)s+=`<circle cx="${sx*58}" cy="4" r="50" fill="none" ${OL(7)}/>`;
+  if(o.tears){const k=(FRAME*0.04+(sx>0?0.5:0))%1;s+=`<path d="M${sx*58},${36+k*90} q-12,22 0,30 q12,-8 0,-30Z" fill="#8EC5FF" ${OL(4)} opacity="${1-k*0.6}"/><path d="M${sx*58-10},30 L${sx*58-14},${80}" stroke="#8EC5FF" stroke-width="8" stroke-linecap="round" opacity=".8"/>`}
+ }
+ if(p.glasses)s+=`<path d="M-8,4 L8,4" ${OL(7)}/>`;
+ if(o.blush!==false&&!p.cap)s+=`<ellipse cx="-92" cy="62" rx="26" ry="12" fill="#F29A8E" opacity=".45"/><ellipse cx="92" cy="62" rx="26" ry="12" fill="#F29A8E" opacity=".45"/>`;
+ s+=`<path d="M-2,44 Q12,62 -6,70" fill="none" stroke="${K}" stroke-width="6" stroke-linecap="round"/>`;
+ const lc=p.lips||K;
+ if(m==='flat')s+=`<path d="M-28,108 Q0,114 28,106" fill="none" stroke="${lc}" stroke-width="${p.lips?10:7}" stroke-linecap="round"/>`;
+ if(m==='tense')s+=`<path d="M-26,110 L26,104" fill="none" stroke="${lc}" stroke-width="7" stroke-linecap="round"/>`;
+ if(m==='sad')s+=`<path d="M-28,114 Q0,98 28,114" fill="none" stroke="${lc}" stroke-width="7" stroke-linecap="round"/>`;
+ if(m==='smile')s+=`<path d="M-34,100 Q0,132 34,100" fill="none" stroke="${lc}" stroke-width="${p.lips?10:7}" stroke-linecap="round"/>`;
+ if(m==='smirk')s+=`<path d="M-30,110 Q10,116 34,96" fill="none" stroke="${lc}" stroke-width="10" stroke-linecap="round"/>`;
+ if(m==='open')s+=`<ellipse cx="0" cy="110" rx="18" ry="16" fill="#5A2A2A" stroke="${lc}" stroke-width="6"/>`;
+ if(m==='shout')s+=`<path d="M-34,96 Q0,90 34,96 Q30,150 0,150 Q-30,150 -34,96Z" fill="#5A2A2A" ${OL(6)}/>`;
+ s+=`</g>`;
+ // волосы спереди
+ if(p.style==='bangs')s+=`<path d="M-158,-20 C-176,-260 176,-260 158,-20 Q150,-60 120,-70 L80,-50 L40,-72 L0,-52 L-40,-72 L-80,-50 L-120,-70 Q-150,-60 -158,-20Z" fill="${p.hair}" ${OL()}/>`;
+ if(p.style==='bob')s+=`<path d="M-160,40 C-184,-262 176,-268 160,20 Q140,-70 40,-110 Q-60,-60 -130,-40 Q-150,-10 -160,40Z" fill="${p.hair}" ${OL()}/>`;
+ if(p.style==='bun')s+=`<path d="M-158,0 C-176,-256 176,-256 158,0 C150,-80 100,-130 0,-128 C-100,-130 -150,-80 -158,0Z" fill="${p.hair}" ${OL()}/>`;
+ if(p.style==='perm'){s+=`<path d="M-160,20 C-196,-262 196,-262 160,20 C150,-60 100,-110 0,-110 C-100,-110 -150,-60 -160,20Z" fill="${p.hair}" ${OL()}/>`;for(let i=0;i<9;i++){const a=Math.PI*(1.05+i*0.1);s+=`<circle cx="${Math.cos(a)*165}" cy="${-20+Math.sin(a)*170}" r="42" fill="${p.hair}" ${OL(6)}/>`}}
+ if(p.style==='short'||p.style==='boy')s+=`<path d="M-158,-10 C-178,-258 178,-258 158,-10 C148,-80 110,-118 30,-122 C-20,-100 -110,-90 -158,-10Z" fill="${p.hair}" ${OL()}/>`;
+ if(p.cap&&!p.ushanka)s+=`<path d="M-170,-70 C-170,-230 170,-230 170,-70Z" fill="${p.cap}" ${OL()}/><path d="M-190,-70 Q0,-30 190,-70 L200,-40 Q0,0 -200,-40Z" fill="#22261A" ${OL(6)}/><circle cx="0" cy="-150" r="22" fill="#D4B03A" ${OL(5)}/>`;
+ if(p.ushanka)s+=`<path d="M-180,-30 C-190,-240 190,-240 180,-30 L190,110 L130,110 L130,-40 L-130,-40 L-130,110 L-190,110Z" fill="${p.cap}" ${OL()}/><rect x="-140" y="-90" width="280" height="60" rx="20" fill="#6E5A40" ${OL()}/><circle cx="0" cy="-150" r="20" fill="#C8323C" ${OL(5)}/>`;
+ if(o.capShadow)s+=`<path d="M-152,-40 Q0,-10 152,-40 L152,30 Q0,60 -152,30Z" fill="#000" opacity="${o.capShadow}"/>`;
+ // руки
+ const a=o.arm;
+ if(a==='ear'){s+=limb(240,420,330,200,170,60,p.coat,100);s+=`<rect x="120" y="-40" width="70" height="130" rx="16" fill="#1C1F27" ${OL(6)} transform="rotate(-12 155 25)"/><ellipse cx="190" cy="70" rx="50" ry="44" fill="${SK}" ${OL()}/>`}
+ if(a==='mouth'){s+=limb(-260,520,-200,300,-40,150,p.coat,100);s+=`<ellipse cx="-30" cy="130" rx="60" ry="52" fill="${SK}" ${OL()}/>`}
+ if(a==='phone'){s+=limb(-260,520,-210,700,-40,560,p.coat,100);s+=`<g transform="translate(-20,450) rotate(-8)"><rect x="-64" y="-112" width="128" height="224" rx="22" fill="#1C1F27" ${OL()}/></g><ellipse cx="-30" cy="560" rx="54" ry="46" fill="${SK}" ${OL()}/>`}
+ if(a==='flash'){s+=limb(260,520,360,420,250,250,p.coat,100);s+=`<rect x="200" y="150" width="70" height="150" rx="12" fill="#2A2A2A" ${OL(6)}/><ellipse cx="240" cy="270" rx="50" ry="44" fill="${SK}" ${OL()}/>`}
+ if(a==='up'){for(const sx of [-1,1]){s+=limb(sx*240,400,sx*330,120,sx*200,-200,p.coat,100);s+=`<ellipse cx="${sx*200}" cy="-220" rx="50" ry="44" fill="${SK}" ${OL()}/>`}}
+ if(a==='point'){s+=limb(240,420,420,330,560,250,p.coat,100);s+=`<ellipse cx="580" cy="245" rx="50" ry="40" fill="${SK}" ${OL()}/>`}
+ return s+`</g>`;
+}
+// вид сзади (силуэт)
+function back(o){const p=P[o.who||'minso'];return `<g transform="translate(${o.x},${o.y}) scale(${o.s||1})"><path d="M-345,780 C-350,440 -272,292 -130,250 L130,250 C272,292 350,440 345,780Z" fill="${p.coat}" ${OL()}/>${p.quilt?[0,1,2].map(i=>`<path d="M-330,${430+i*100} Q0,${460+i*100} 330,${430+i*100}" fill="none" stroke="${p.coatD}" stroke-width="9"/>`).join(''):''}<rect x="-48" y="150" width="96" height="120" rx="24" fill="${SKD}" ${OL()}/><ellipse cx="0" cy="0" rx="160" ry="185" fill="${p.hair}" ${OL()}/>${p.style==='bangs'?`<path d="M-178,-10 L-184,190 Q-120,215 -90,170 L90,170 Q120,215 184,190 L178,-10" fill="${p.hair}" ${OL()}/>`:''}${p.style==='bun'?`<circle cx="0" cy="-150" r="62" fill="${p.hair}" ${OL()}/>`:''}</g>`}
+
+// ---------- ФОНЫ ----------
+const BG=(c)=>`<rect x="-1500" y="-1500" width="4100" height="5000" fill="${c}"/>`;
+function stars(n=50,h=900){let s='';for(let i=0;i<n;i++)s+=`<circle cx="${-300+rnd(i)*1700}" cy="${-300+rnd(i+50)*h}" r="${2+rnd(i+90)*3}" fill="#fff" opacity="${0.3+rnd(i+7)*0.6}"/>`;return s}
+function snow(t,n=60){let s='';for(let i=0;i<n;i++){const y=((rnd(i)*2400+t*(80+rnd(i+3)*80))%2600)-400;const x=-300+rnd(i+20)*1700+Math.sin(t+i)*30;s+=`<circle cx="${x}" cy="${y}" r="${3+rnd(i+40)*5}" fill="#fff" opacity=".8"/>`}return s}
+function river(t,o={}){ // замёрзшая река ночью
+ let s=BG('#0B1328')+stars(60,800);
+ s+=`<circle cx="820" cy="260" r="80" fill="#E8EEF8" opacity=".9"/>`;
+ s+=`<path d="M-500,820 L1600,820 L1600,940 L-500,940Z" fill="#1A2238" ${OL(6)}/>`;
+ for(let i=0;i<9;i++){const x=-200+i*180;s+=`<rect x="${x}" y="${760-rnd(i)*80}" width="${90+rnd(i+3)*60}" height="${80+rnd(i)*80}" fill="#22283A" ${OL(5)}/><rect x="${x+20}" y="${780-rnd(i)*80}" width="22" height="22" fill="#FFD36B" opacity=".9"/>`}
+ s+=txt(540,700,'КИТАЙ',{size:40,weight:900,fill:'#FFD36B',extra:'opacity=".55" letter-spacing="12"'});
+ s+=`<path d="M-500,940 L1600,940 L1600,1700 L-500,1700Z" fill="#9FB3CF" ${OL(6)}/>`;
+ for(let i=0;i<14;i++)s+=`<path d="M${-300+rnd(i)*1600},${980+rnd(i+5)*680} l${80+rnd(i)*120},${-10+rnd(i+2)*20}" stroke="#C8D6EA" stroke-width="7" stroke-linecap="round"/>`;
+ if(o.crack){const k=o.crack;s+=`<path d="M540,1400 L${540+80*k},${1360-40*k} L${540+160*k},${1390-90*k} M540,1400 L${540-90*k},${1440+30*k} L${540-200*k},${1420+60*k} M540,1400 L${560-20*k},${1480+60*k}" fill="none" stroke="#2A3A5A" stroke-width="7" stroke-linecap="round"/>`}
+ s+=`<path d="M-500,1700 Q300,1650 1600,1720 L1600,2600 L-500,2600Z" fill="#DDE6F2" ${OL(6)}/>`;
+ if(o.tower!==false)s+=`<g transform="translate(130,1500)"><path d="M-60,200 L-30,-260 L30,-260 L60,200" fill="none" stroke="#3A3226" stroke-width="16"/><path d="M-50,100 L50,0 M-50,0 L50,100" stroke="#3A3226" stroke-width="10"/><rect x="-80" y="-360" width="160" height="110" fill="#4A3F30" ${OL(7)}/><path d="M-100,-360 L0,-430 L100,-360Z" fill="#3A3226" ${OL(7)}/></g>`;
+ s+=snow(t,50);
+ return s;
+}
+function hyesanRoom(){ // тесная комната, одна лампочка
+ let s=BG('#3A3630')+`<rect x="-500" y="1250" width="2100" height="1300" fill="#5A4636" ${OL()}/>`;
+ s+=`<rect x="640" y="250" width="320" height="360" fill="#0C1430" ${OL(10)}/><path d="M800,250 L800,610 M640,430 L960,430" stroke="${K}" stroke-width="9"/>`;
+ s+=`<rect x="80" y="230" width="300" height="200" fill="#C9B68A" ${OL(8)}/>${[0,1].map(i=>`<rect x="${120+i*120}" y="270" width="100" height="120" fill="#8A7A5A" ${OL(5)}/>`).join('')}`;
+ s+=`<path d="M540,-400 L540,140" stroke="${K}" stroke-width="6"/><ellipse cx="540" cy="170" rx="40" ry="50" fill="#FFE9A8" ${OL(6)}/>`;
+ return s;
+}
+function chinaRoom(){ // деревенский дом в Китае
+ let s=BG('#8C5A3C')+`<rect x="-500" y="1300" width="2100" height="1300" fill="#5A3A28" ${OL()}/>`;
+ for(let i=0;i<8;i++)s+=`<path d="M-500,${80+i*150} L1600,${80+i*150}" stroke="#7A4C32" stroke-width="6"/>`;
+ s+=`<g transform="translate(860,330)"><path d="M0,-120 L0,-60" stroke="${K}" stroke-width="6"/><ellipse cx="0" cy="0" rx="90" ry="70" fill="#D8322C" ${OL()}/><path d="M-80,0 L80,0 M0,-70 L0,70" stroke="#A8221E" stroke-width="6"/><path d="M-10,70 L-14,140 M10,70 L14,140" stroke="#E8C14E" stroke-width="8"/></g>`;
+ s+=`<rect x="80" y="250" width="300" height="420" fill="#1A1E2E" ${OL(10)}/><path d="M230,250 L230,670 M80,460 L380,460" stroke="${K}" stroke-width="9"/>`;
+ return s;
+}
+function cornfield(t,bus){
+ let s=BG('#0E1630')+stars(40,700)+`<circle cx="200" cy="300" r="60" fill="#E8EEF8" opacity=".85"/>`;
+ s+=`<path d="M-500,1000 L1600,1000 L1600,2600 L-500,2600Z" fill="#1E2A1A"/>`;
+ if(bus){const k=bus;s+=`<ellipse cx="${lerp(1400,900,k)}" cy="960" rx="${80+200*k}" ry="${30+50*k}" fill="#FFE9A8" opacity="${0.4+0.4*k}"/><circle cx="${lerp(1370,860,k)}" cy="960" r="${10+16*k}" fill="#FFF6D0"/><circle cx="${lerp(1430,960,k)}" cy="960" r="${10+16*k}" fill="#FFF6D0"/>`}
+ for(let r=0;r<6;r++)for(let i=0;i<16;i++){const x=-400+i*120+(r%2)*60,y=1000+r*240,h=260+r*60,sw=Math.sin(t*2+i+r)*12;
+  s+=`<path d="M${x},${y+h} Q${x+sw},${y+h/2} ${x+sw*2},${y}" stroke="#3E5A2A" stroke-width="${10+r*3}" fill="none"/><path d="M${x+sw},${y+h*0.5} q40,-30 70,-10 M${x+sw*1.4},${y+h*0.3} q-40,-30 -70,-10" stroke="#4E6E32" stroke-width="${8+r*2}" fill="none" stroke-linecap="round"/>`}
+ return s;
+}
+function busInside(t){
+ let s=BG('#1A1E28');
+ for(let i=0;i<4;i++){const x=-300+i*420;s+=`<rect x="${x}" y="300" width="340" height="300" rx="30" fill="#0A0E1A" ${OL(8)}/>`;for(let j=0;j<3;j++)s+=`<circle cx="${x+((t*300+j*150+i*80)%340)}" cy="${400+j*60}" r="6" fill="#FFD36B" opacity=".6"/>`}
+ s+=`<rect x="-500" y="620" width="2100" height="40" fill="#2A2F3C"/>`;
+ s+=`<path d="M380,700 L700,700 L900,2600 L180,2600Z" fill="#3A3A44" ${OL(6)}/>`;
+ return s;
+}
+function seatRow(x,y,s,col='#3B5A8C'){return `<g transform="translate(${x},${y}) scale(${s})"><rect x="-200" y="-260" width="400" height="300" rx="40" fill="${col}" ${OL()}/><rect x="-220" y="20" width="440" height="80" rx="30" fill="${col}" ${OL()}/><rect x="-170" y="-250" width="340" height="60" rx="20" fill="#E9ECF1" ${OL(5)}/></g>`}
+function basement(t){
+ let s=BG('#2A2420')+`<rect x="-500" y="1250" width="2100" height="1300" fill="#3A302A" ${OL()}/>`;
+ for(let i=0;i<7;i++)for(let j=0;j<8;j++)s+=`<rect x="${-400+i*260+(j%2)*130}" y="${-200+j*180}" width="250" height="170" fill="none" stroke="#3A322C" stroke-width="6"/>`;
+ s+=`<rect x="510" y="250" width="60" height="300" fill="#8A6A44" ${OL(7)}/><rect x="420" y="330" width="240" height="60" fill="#8A6A44" ${OL(7)}/>`;
+ for(const [x,y] of [[200,1180],[880,1180]]){const f=Math.sin(t*9+x)*4;s+=`<rect x="${x-18}" y="${y-80}" width="36" height="80" fill="#F2E8D0" ${OL(5)}/><path d="M${x},${y-130+f} Q${x+18},${y-100} ${x},${y-84} Q${x-18},${y-100} ${x},${y-130+f}Z" fill="#FFB84A"/>`}
+ s+=glow(540,700,700,700,'gWarm',0.55);
+ return s;
+}
+function trainInside(t){
+ let s=BG('#4A3A30');
+ s+=`<rect x="-500" y="250" width="2100" height="520" fill="#1A1E2E" ${OL(8)}/>`;
+ for(let i=0;i<12;i++){const x=((-t*900+i*260)%2400+2400)%2400-600;s+=`<path d="M${x},770 L${x+20},500 L${x+40},770" fill="#0E1220"/><circle cx="${x+120}" cy="${560+rnd(i)*120}" r="5" fill="#FFD36B" opacity=".7"/>`}
+ for(let i=0;i<5;i++)s+=`<rect x="${-400+i*480}" y="250" width="40" height="520" fill="#5A4A3E" ${OL(6)}/>`;
+ s+=`<rect x="-500" y="770" width="2100" height="60" fill="#6A5446" ${OL(6)}/>`;
+ s+=`<rect x="-500" y="1500" width="2100" height="1100" fill="#3A2E26"/>`;
+ return s;
+}
+function station(){
+ let s=BG('#1E2230')+`<rect x="-500" y="1150" width="2100" height="1400" fill="#5A5E68" ${OL()}/><rect x="-500" y="1150" width="2100" height="30" fill="#E8C14E"/>`;
+ for(let i=0;i<5;i++)s+=`<rect x="${-300+i*400}" y="-200" width="50" height="1350" fill="#2A2E3A" ${OL(6)}/>`;
+ s+=`<g transform="translate(540,420)"><circle r="120" fill="#F4F1E8" ${OL(10)}/><path d="M0,0 L0,-80 M0,0 L60,30" stroke="${K}" stroke-width="12" stroke-linecap="round"/></g>`;
+ s+=`<rect x="300" y="620" width="480" height="110" rx="10" fill="#1F4E8C" ${OL(7)}/>`+txt(540,697,'昆明 KUNMING',{size:54,weight:900});
+ return s;
+}
+function jungle(t,dark=1){
+ let s=BG('#081A14')+stars(25,500);
+ for(let l=0;l<4;l++)for(let i=0;i<9;i++){const x=-400+i*220+l*70,y=300+l*380,sw=Math.sin(t*1.5+i+l)*10;const col=['#0E2E22','#123A2A','#184832','#1E5A3C'][l];
+  s+=`<path d="M${x},${y+500} Q${x+sw},${y+200} ${x+20},${y}" stroke="#0A2018" stroke-width="${18+l*6}" fill="none"/>`;
+  for(let k=0;k<5;k++){const a=-2.6+k*1.1;s+=`<path d="M${x+20},${y} q${Math.cos(a)*200},${Math.sin(a)*120-40} ${Math.cos(a)*320+sw},${Math.sin(a)*200+60}" stroke="${col}" stroke-width="${40+l*10}" fill="none" stroke-linecap="round"/>`}}
+ s+=`<path d="M-500,1900 Q540,1800 1600,1900 L1600,2600 L-500,2600Z" fill="#3A2A1A" ${OL()}/>`;
+ return s+overlay('#06100C',0.3*dark);
+}
+function cell(){
+ let s=BG('#5A5E5A')+`<rect x="-500" y="1300" width="2100" height="1300" fill="#454844" ${OL()}/>`;
+ for(let i=0;i<20;i++)s+=`<path d="M${-300+rnd(i)*1600},${rnd(i+9)*1200} l${20+rnd(i)*40},${10}" stroke="#4A4E4A" stroke-width="6"/>`;
+ s+=`<rect x="700" y="200" width="200" height="140" fill="#9FC3E8" ${OL(8)}/>${[0,1,2].map(i=>`<path d="M${740+i*60},200 L${740+i*60},340" stroke="${K}" stroke-width="10"/>`).join('')}`;
+ return s;
+}
+function bars(op=1){let s='';for(let i=0;i<9;i++)s+=`<rect x="${-380+i*190}" y="-400" width="34" height="3000" fill="#2A2C30" ${OL(6)} opacity="${op}"/>`;return s+`<rect x="-500" y="260" width="2100" height="34" fill="#2A2C30" ${OL(6)}/>`}
+function clouds(t){
+ let s=BG('#6FA8E8')+`<rect x="-500" y="1100" width="2100" height="1500" fill="#F4F6FA"/>`;
+ for(let i=0;i<10;i++){const x=((i*260-t*80)%2000+2000)%2000-500;s+=`<g transform="translate(${x},${1080+(i%3)*90})">${[0,1,2].map(k=>`<circle cx="${k*90}" cy="${-k%2*40}" r="${90+k*10}" fill="#fff"/>`).join('')}</g>`}
+ return s;
+}
+function planeWindow(inner){return `<rect x="-1500" y="-1500" width="4100" height="5000" fill="#D8DDE6"/><clipPath id="pw"><rect x="240" y="500" width="600" height="840" rx="280"/></clipPath><g clip-path="url(#pw)">${inner}</g><rect x="240" y="500" width="600" height="840" rx="280" fill="none" stroke="#B8BEC8" stroke-width="60"/><rect x="240" y="500" width="600" height="840" rx="280" fill="none" ${OL(10)}/>`}
+function seoul(t){
+ let s=BG('#0E1430')+stars(30,500)+`<path d="M-500,1500 L1600,1500 L1600,2600 L-500,2600Z" fill="#101830"/>`;
+ for(let i=0;i<16;i++){const x=-400+i*120,h=400+rnd(i)*700,w=100+rnd(i+1)*40;s+=`<rect x="${x}" y="${1500-h}" width="${w}" height="${h}" fill="${['#1E2A50','#243460','#1A2446'][i%3]}" ${OL(5)}/>`;
+  for(let r=0;r<h/60-1;r++)for(let c=0;c<3;c++)if(rnd(i*31+r*7+c)>0.35)s+=`<rect x="${x+12+c*(w-24)/3}" y="${1500-h+20+r*60}" width="${(w-24)/3-10}" height="34" fill="${rnd(i+r+c)>0.5?'#FFD36B':'#8EC5FF'}" opacity="${0.6+0.4*Math.sin(t*2+i+r)}"/>`}
+ s+=`<g transform="translate(540,780)"><rect x="-14" y="0" width="28" height="300" fill="#2A3460" ${OL(5)}/><ellipse cx="0" cy="0" rx="60" ry="30" fill="#2A3460" ${OL(5)}/><path d="M0,-30 L0,-170" stroke="${K}" stroke-width="8"/><circle cx="0" cy="-170" r="10" fill="#FF5A4E"/></g>`;
+ for(let i=0;i<14;i++)s+=`<path d="M${-400+i*150},${1640+(i%3)*30} l90,0" stroke="${i%2?'#FFD36B':'#FF7A5A'}" stroke-width="8" opacity=".6"/>`;
+ return s;
+}
+// карта маршрута
+const ROUTE=[[700,520,'Хесан'],[640,600,''],[600,700,'Китай'],[480,900,''],[400,1120,'Куньмин'],[420,1240,'Лаос'],[450,1370,'Таиланд']];
+function routeMap(t,upto,o={}){
+ let s=BG('#E8DCC0');
+ s+=`<path d="M560,300 Q760,260 860,420 Q900,520 780,600 Q720,660 760,720 L700,760 Q640,700 660,620 Q600,540 640,470Z" fill="#C8B890" ${OL(7)}/>`;
+ s+=`<path d="M-200,350 Q200,250 560,300 Q660,450 640,470 Q600,540 660,620 Q560,760 520,1000 Q380,1150 300,1200 Q200,1400 -200,1500Z" fill="#D6C9A6" ${OL(7)}/>`;
+ s+=`<path d="M300,1200 Q420,1180 520,1300 Q470,1500 380,1600 Q240,1560 200,1420Z" fill="#CDBE98" ${OL(7)}/>`;
+ s+=`<path d="M780,600 Q840,760 880,820 L920,960 L800,980 Q760,840 760,720Z" fill="#C8B890" ${OL(7)}/>`+txt(900,1030,'Сеул',{size:36,weight:900,fill:'#2A2A2A'});
+ s+=`<circle cx="860" cy="900" r="14" fill="#2E5A8C" ${OL(5)}/>`;
+ const pts=ROUTE.slice(0,Math.max(2,Math.ceil(upto)+1));let d=`M${ROUTE[0][0]},${ROUTE[0][1]}`;
+ const n=upto;for(let i=1;i<ROUTE.length;i++){const f=clamp(n-(i-1));if(f<=0)break;const [x0,y0]=ROUTE[i-1],[x1,y1]=ROUTE[i];d+=` L${lerp(x0,x1,f)},${lerp(y0,y1,f)}`}
+ s+=`<path d="${d}" fill="none" stroke="#C62828" stroke-width="12" stroke-dasharray="26 16" stroke-linecap="round"/>`;
+ ROUTE.forEach(([x,y,l],i)=>{if(l&&i<=n+0.01){s+=`<circle cx="${x}" cy="${y}" r="16" fill="#C62828" ${OL(5)}/>`+txt(x-30,y+10,l,{size:38,weight:900,fill:'#2A2A2A',anchor:'end'})}});
+ if(o.fly)s+=`<path d="M450,1370 Q800,1200 860,900" fill="none" stroke="#2E5A8C" stroke-width="10" stroke-dasharray="20 14" stroke-dashoffset="${-t*60}" opacity="${o.fly}"/>`;
+ return s;
+}
+// крупные предметы
+function passport(x,y,s,name,rot=0){return `<g transform="translate(${x},${y}) rotate(${rot}) scale(${s})"><rect x="-260" y="-180" width="520" height="360" rx="20" fill="#F2EAD8" ${OL(8)}/><rect x="-230" y="-140" width="170" height="220" fill="#C9D3DE" ${OL(6)}/><circle cx="-145" cy="-60" r="50" fill="${SK}" ${OL(5)}/><path d="M-200,-70 C-200,-140 -90,-140 -90,-70" fill="${HK}"/><path d="M-210,80 Q-145,10 -80,80" fill="#3D4A5C" ${OL(5)}/>${txt(110,-100,'中华人民共和国',{size:30,weight:800,fill:'#8C2A2A'})}${txt(-30,-20,'姓名',{size:26,fill:'#555',anchor:'start'})}${txt(-30,30,name,{size:44,weight:900,fill:'#1A1A1A',anchor:'start'})}${[0,1,2].map(i=>`<path d="M-30,${80+i*30} L220,${80+i*30}" stroke="#AAB" stroke-width="6"/>`).join('')}</g>`}
+function phoneBig(x,y,s,screen,rot=0){return `<g transform="translate(${x},${y}) rotate(${rot}) scale(${s})"><rect x="-200" y="-380" width="400" height="760" rx="56" fill="#1C1F27" ${OL(10)}/><rect x="-176" y="-340" width="352" height="680" rx="30" fill="#0F2347"/>${screen}</g>`}
+function lamp(x,y,on=1){return `<g transform="translate(${x},${y})"><ellipse cx="0" cy="0" rx="26" ry="32" fill="${on?'#FFE9A8':'#555'}" ${OL(5)}/></g>`}
+
+// ---------- ТИТР ----------
+function titleCard(t,ep,cta,next){
+ let s=BG('#050508')+snow(t,30);
+ const rev=prog(t,0.1,1.4);
+ const title=`<g font-family="Inter" font-weight="900" text-anchor="middle" fill="#F4F1E8" stroke="${K}" stroke-width="4"><text x="540" y="640" font-size="104" transform="rotate(-2 540 640)">ТЫ СБЕЖАЛА</text><text x="540" y="770" font-size="84" transform="rotate(1 540 770)">ИЗ СЕВЕРНОЙ</text><text x="540" y="890" font-size="104" transform="rotate(-1 540 890)">КОРЕИ</text></g>`;
+ s+=`<clipPath id="rv"><rect x="0" y="500" width="${1080*rev}" height="450"/></clipPath><g clip-path="url(#rv)">${title}</g>`;
+ s+=`<g opacity="${prog(t,1.2,1.7)}"><path d="M300,1020 Q540,990 780,1020" stroke="#C62828" stroke-width="10" stroke-dasharray="24 14" fill="none"/></g>`;
+ s+=`<g opacity="${prog(t,1.5,2.0)}" transform="translate(540,1130) rotate(-3)"><rect x="-210" y="-70" width="420" height="110" rx="20" fill="${ep==='ФИНАЛ'?'#C62828':'#E8C14E'}" ${OL(8)}/>${txt(0,10,ep,{size:68,weight:900,fill:ep==='ФИНАЛ'?'#fff':'#16131b'})}</g>`;
+ s+=`<g opacity="${prog(t,2.1,2.6)}">${txt(540,1330,cta,{size:44,weight:800})}${txt(540,1410,next,{size:40,weight:600,fill:'#9AA3B5'})}</g>`;
+ return s;
+}
+const tk=(t,on=true)=>on&&Math.sin(t*15)>0?'open':'flat';
+const SH=(t,a,d=0.6,amp=12)=>t>a&&t<a+d?Math.sin(t*90)*amp*(1-(t-a)/d):0;
+function cop(o){return person({...o,who:o.who||'police',capShadow:o.capShadow??0.35})}
+function hands(t,k){ // рука старушки берёт руку героини
+ let s=`<g>${limb(-400,1500,0,1400,lerp(200,420,k),1250,'#4A3F3A',140)}<ellipse cx="${lerp(240,460,k)}" cy="1240" rx="110" ry="80" fill="${SK}" ${OL()}/><path d="M${lerp(200,420,k)},1210 q40,-30 80,0 M${lerp(210,430,k)},1260 q40,-30 80,0" fill="none" stroke="#B08868" stroke-width="5"/></g>`;
+ s=`${limb(1500,1600,1000,1500,620,1300,'#6E7A4E',140)}<ellipse cx="600" cy="1290" rx="110" ry="84" fill="${SK}" ${OL()}/>`+s;
+ return s;
+}
+
+// ---------- «ПЕРЕКУП С НУЛЯ»: машины, фоны, HUD ----------
+Object.assign(P,{
+ student:{hair:'#2A1E18',coat:'#5A7A4A',coatD:'#46603A',inner:'#F4F1E8',style:'bob'},
+ dad:{hair:'#8A8A90',coat:'#3A3E48',coatD:'#2A2E36',inner:'#B8C8D8',style:'short',age:1,glasses:true},
+ welder:{hair:'#3A2A20',coat:'#3E5A7A',coatD:'#2E4560',inner:'#F4F1E8',style:'short'},
+ seller2:{hair:'#2A1E18',coat:'#4A5A3A',coatD:'#38462B',inner:'#D8C3A0',style:'boy'},
+ buyer2:{hair:'#1E1A1A',coat:'#8C2A2A',coatD:'#6E2020',inner:'#2E2E33',style:'short'},
+ hero:{hair:'#2A1E18',coat:'#2E3138',coatD:'#23252B',inner:'#E8C14E',style:'boy'},
+ seller:{hair:'#6A6A70',coat:'#6A5A44',coatD:'#54462F',inner:'#B8452E',style:'short',age:1,cap:'#3A3A40'},
+ tuner:{hair:'#1E1A1A',coat:'#E83A8A',coatD:'#B82A6A',inner:'#16131b',style:'boy'},
+ girl:{hair:'#C88A3A',coat:'#7AC0B0',coatD:'#5A9A8A',inner:'#F4F1E8',style:'bob'},
+ buyer:{hair:'#7A4A22',coat:'#3E6B8E',coatD:'#2F546F',inner:'#F4F1E8',style:'bob'}
+});
+const moustache=(x,y,s)=>`<path d="M${x-62*s},${y+88*s} Q${x-30*s},${y+64*s} ${x},${y+82*s} Q${x+30*s},${y+64*s} ${x+62*s},${y+88*s} Q${x+30*s},${y+100*s} ${x},${y+92*s} Q${x-30*s},${y+100*s} ${x-62*s},${y+88*s}Z" fill="#5A5A60" ${OL(5*s)}/>`;
+function seller(o){return person({...o,who:'seller',mod:{cap:'#3A3A40'}}).replace(/<path d="M-190,-70 Q0,-30 190,-70[^>]*>|<circle cx="0" cy="-150" r="22"[^>]*>/g,'')+moustache(o.x+(o.turn||0)*30*(o.s||1),o.y,o.s||1)}
+// --- машина (вид сбоку) ---
+// kind: astra | golf | focus ; rust 0..1 ; dirt 0..1 ; shine 0..1 ; fog 0..1 (мутные фары)
+function car(o){
+ const k=o.kind||'astra',col=o.col||'#7C8C9A',sc=o.s||1;
+ const roof={astra:'C-240,-200 -140,-230 40,-230 C150,-230 220,-180 300,-100',
+  golf:'C-250,-225 -150,-240 60,-240 C190,-240 250,-170 330,-95',
+  focus:'C-220,-215 -100,-242 60,-240 C180,-237 260,-150 340,-95',
+  hatch:'L-500,-104 C-480,-215 -380,-240 -120,-240 C60,-240 200,-170 300,-98',
+  wagon:'L-530,-104 C-520,-230 -400,-242 -60,-242 C120,-242 220,-170 320,-98',
+  van:'L-555,-110 L-550,-330 L220,-330 C300,-330 360,-250 420,-100',
+  suv:'L-540,-104 C-540,-290 -420,-300 -120,-300 C120,-300 240,-200 340,-100',
+  pickup:'L-60,-104 C-40,-270 40,-280 120,-280 C220,-278 280,-180 340,-100',
+  sedan:'L-180,-104 C-130,-215 -40,-238 90,-238 C200,-236 260,-160 330,-96'}[k];
+ let s=`<g transform="translate(${o.x},${o.y+(o.low||0)*(o.s||1)}) scale(${o.flip?-sc:sc},${sc})">`;
+ s+=`<ellipse cx="0" cy="95" rx="560" ry="40" fill="#000" opacity=".25"/>`;
+ s+=`<path d="M-560,60 L-560,-40 Q-555,-90 -470,-100 L-300,-98 ${roof} L430,-90 Q540,-70 560,-10 L560,60 Q560,80 530,80 L-530,80 Q-560,80 -560,60Z" fill="${col}" ${OL(9)}/>`;
+ s+=`<g transform="translate(10,-88) scale(.84,.78) translate(0,100)"><path d="M-300,-98 ${roof} Z" fill="#9CC3E0" ${OL(8)}/><path d="M20,-235 L20,-98" stroke="${K}" stroke-width="12"/></g>`;
+ s+=`<path d="M-120,-80 L-120,70 M140,-80 L140,70" stroke="${K}" stroke-width="5" opacity=".6"/><rect x="-60" y="-50" width="50" height="14" rx="6" fill="${K}" opacity=".6"/><rect x="200" y="-50" width="50" height="14" rx="6" fill="${K}" opacity=".6"/>`;
+ s+=`<path d="M-540,0 L540,0" stroke="${K}" stroke-width="4" opacity=".35"/>`;
+ // фары
+ const fog=o.fog||0;
+ s+=`<path d="M490,-70 Q545,-55 555,-15 L480,-20Z" fill="${fog>0.5?'#D8D2B8':'#F4FAFF'}" ${OL(6)}/>`;
+ if(fog>0)s+=`<path d="M490,-70 Q545,-55 555,-15 L480,-20Z" fill="#B8A878" opacity="${fog*0.7}"/>`;
+ if(o.lights)s+=`<path d="M555,-40 L1100,-140 L1100,120 Z" fill="#FFF6C8" opacity=".35"/>`;
+ s+=`<path d="M-555,-60 L-510,-75 L-510,-25 L-555,-20Z" fill="#D8322C" ${OL(6)}/>`;
+ s+=`<path d="M300,-100 L345,-150 L365,-135 L340,-95Z" fill="${col}" ${OL(6)}/>`;
+ // ржавчина / грязь
+ if(o.rust){for(let i=0;i<7;i++){const x=[-500,-430,-260,380,470,-330,120][i],y=[40,60,55,50,30,-20,60][i];s+=`<ellipse cx="${x}" cy="${y}" rx="${30+rnd(i)*30}" ry="${14+rnd(i+3)*12}" fill="#8A4A22" opacity="${o.rust*0.9}"/><circle cx="${x+10}" cy="${y-4}" r="6" fill="#5A2A10" opacity="${o.rust}"/>`}}
+ if(o.dirt){s+=`<path d="M-560,80 L560,80 L560,20 Q300,-10 0,30 Q-300,0 -560,20Z" fill="#6A5A40" opacity="${o.dirt*0.55}"/>`;for(let i=0;i<14;i++)s+=`<circle cx="${-520+i*80}" cy="${10+rnd(i)*50}" r="${6+rnd(i+1)*10}" fill="#5A4A30" opacity="${o.dirt*0.7}"/>`}
+ if(o.shine){for(let i=0;i<3;i++)s+=`<path d="M${-380+i*240},-70 L${-320+i*240},-70" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity="${o.shine*0.8}"/>`;
+  const tw=(FRAME*0.07)%1;for(let i=0;i<4;i++){const x=[-420,-60,260,470][i],y=[-60,-180,-30,-40][i],a=Math.max(0,Math.sin((tw+i*0.25)*Math.PI*2))*o.shine;s+=`<path d="M${x},${y-30*a} L${x+8*a},${y} L${x},${y+30*a} L${x-8*a},${y}Z M${x-30*a},${y} L${x},${y-8*a} L${x+30*a},${y} L${x},${y+8*a}Z" fill="#fff"/>`}}
+ if(o.spoiler)s+=`<path d="M-560,-110 L-600,-170 L-420,-170 L-440,-110" fill="${col}" ${OL(7)}/><path d="M-600,-170 L-400,-175" ${OL(10)}/>`;
+ if(o.stickers){s+=`<g transform="rotate(-6 -150 20)"><rect x="-300" y="-10" width="300" height="70" rx="10" fill="#16131b"/>${txt(-150,42,'TURBO',{size:52,weight:900,fill:'#5AE07A'})}</g><path d="M-540,40 L540,40" stroke="#FF3BAA" stroke-width="14"/><circle cx="260" cy="10" r="36" fill="#E8C14E" ${OL(5)}/>`}
+ if(k==='pickup')s+=`<path d="M-555,-100 L-80,-100" stroke="${K}" stroke-width="8"/><path d="M-540,-100 L-540,-150 L-90,-150 L-90,-100" fill="none" stroke="${K}" stroke-width="7"/>`;
+ if(o.neon)s+=`<ellipse cx="0" cy="110" rx="600" ry="50" fill="#3BE8FF" opacity="${o.neon*0.6}"/><path d="M-500,82 L500,82" stroke="#9AF6FF" stroke-width="10" opacity="${o.neon}"/>`;
+ if(o.pipe)s+=`<rect x="-640" y="40" width="120" height="44" rx="20" fill="#C9CCD2" ${OL(6)}/><ellipse cx="-640" cy="62" rx="14" ry="22" fill="#16131b"/>`;
+ // колёса
+ for(const wx of [-340,350])s+=`<path d="M${wx-130},70 A130,130 0 0 1 ${wx+130},70" fill="#1A1A1E"/>`;
+ s+=`<g transform="translate(0,${-(o.low||0)})">`;
+ for(const wx of [-340,350]){s+=`<circle cx="${wx}" cy="70" r="105" fill="#2A2A30" ${OL(9)}/><circle cx="${wx}" cy="70" r="58" fill="${o.wheel||'#B8BEC8'}" ${OL(6)}/>${[0,1,2,3,4].map(i=>`<path d="M${wx},70 L${wx+Math.cos(i*1.256+(o.spin||0))*52},${70+Math.sin(i*1.256+(o.spin||0))*52}" stroke="${K}" stroke-width="7"/>`).join('')}`}
+ s+=`</g>`;
+ if(o.smoke)for(let i=0;i<4;i++){const k2=(FRAME*0.03+i*0.25)%1;s+=`<circle cx="${-600-k2*200}" cy="${40-k2*80}" r="${20+k2*50}" fill="#9A9AA2" opacity="${(1-k2)*0.5}"/>`}
+ return s+`</g>`;
+}
+// --- фоны ---
+function yard(){ // двор продавца, день
+ let s=BG('#9ED0F0')+`<circle cx="880" cy="260" r="90" fill="#FFE07A"/>`;
+ for(let i=0;i<5;i++)s+=`<rect x="${-350+i*380}" y="${520-rnd(i)*120}" width="320" height="${600+rnd(i)*120}" fill="${['#E9C9A0','#D8B48A','#F0D8B0'][i%3]}" ${OL(7)}/><rect x="${-300+i*380}" y="${600-rnd(i)*120}" width="90" height="110" fill="#5A7FB0" ${OL(6)}/><rect x="${-160+i*380}" y="${600-rnd(i)*120}" width="90" height="110" fill="#5A7FB0" ${OL(6)}/>`;
+ s+=`<rect x="-500" y="1100" width="2100" height="1500" fill="#8A8A90" ${OL(6)}/><path d="M-500,1100 L1600,1100" stroke="#C9C9CF" stroke-width="18"/>`;
+ return s;
+}
+function garage(){
+ let s=BG('#5E646E')+`<rect x="-500" y="1150" width="2100" height="1400" fill="#3E4248" ${OL(6)}/>`;
+ for(let i=0;i<10;i++)s+=`<path d="M-500,${-200+i*130} L1600,${-200+i*130}" stroke="#565C66" stroke-width="5"/>`;
+ s+=`<rect x="60" y="300" width="380" height="260" fill="#7A5A3A" ${OL(7)}/>`;for(let i=0;i<6;i++)s+=`<path d="M${100+i*55},330 L${100+i*55},${430+rnd(i)*60}" stroke="${['#C62828','#2E5A8C','#E8C14E','#9AA3B5','#2E9A4A','#C62828'][i]}" stroke-width="16" stroke-linecap="round"/>`;
+ s+=`<g transform="translate(860,380)"><rect x="-120" y="-130" width="240" height="260" fill="#F4F1E8" ${OL(7)}/><rect x="-120" y="-130" width="240" height="60" fill="#C62828" ${OL(7)}/></g>`;
+ s+=`<path d="M540,-400 L540,80" stroke="${K}" stroke-width="6"/><path d="M380,80 L700,80 L640,140 L440,140Z" fill="#E8C14E" ${OL(6)}/>`;
+ s+=glow(540,700,700,600,'gWarm',0.35);
+ return s;
+}
+function sunset(){
+ let s=`<rect x="-1500" y="-1500" width="4100" height="5000" fill="#F2A05A"/><rect x="-1500" y="-1500" width="4100" height="1900" fill="#E86A5A"/><rect x="-1500" y="400" width="4100" height="300" fill="#F28A5A"/>`;
+ s+=`<circle cx="540" cy="900" r="230" fill="#FFD36B"/>`;
+ s+=`<path d="M-500,960 Q200,900 540,950 T1600,940 L1600,2600 L-500,2600Z" fill="#5A3A4A"/><rect x="-500" y="1150" width="2100" height="1400" fill="#3A2A3A"/>`;
+ return s;
+}
+function lot(col='#B9D8F0'){ // стоянка
+ let s=BG(col)+`<rect x="-500" y="1000" width="2100" height="1500" fill="#7A7A80"/>`;
+ for(let i=0;i<8;i++)s+=`<path d="M${-400+i*260},1060 L${-480+i*260},1400" stroke="#E8E8EC" stroke-width="10"/>`;
+ return s;
+}
+function bills(x,y,s,n,spread=1){let r=`<g transform="translate(${x},${y}) scale(${s})">`;for(let i=0;i<n;i++){const a=(i-(n-1)/2)*7*spread;r+=`<g transform="rotate(${a}) translate(0,-40)"><rect x="-90" y="-180" width="180" height="300" rx="12" fill="#7FBF8A" ${OL(6)}/><rect x="-70" y="-160" width="140" height="260" rx="8" fill="none" stroke="#5A9A66" stroke-width="5"/>${txt(0,-10,'100',{size:56,weight:900,fill:'#2E6A3C',extra:'transform="rotate(-90 0 -10)"'})}${txt(0,80,'€',{size:60,weight:900,fill:'#2E6A3C'})}</g>`}return r+`</g>`}
+function handshake(k){return `<g>${limb(-300,1400,100,1300,lerp(380,500,k),1120,'#2E3138',150)}${limb(1380,1400,980,1300,lerp(700,580,k),1120,'#6A5A44',150)}<ellipse cx="${lerp(420,520,k)}" cy="1110" rx="110" ry="80" fill="${SK}" ${OL()}/><ellipse cx="${lerp(660,560,k)}" cy="1100" rx="110" ry="78" fill="#E2B892" ${OL()}/></g>`}
+function priceTag(x,y,txtv,col='#E8C14E',rot=-4,sc=1){return `<g transform="translate(${x},${y}) rotate(${rot}) scale(${sc})"><rect x="-200" y="-70" width="400" height="120" rx="18" fill="${col}" ${OL(8)}/>${txt(0,22,txtv,{size:74,weight:900,fill:'#16131b'})}</g>`}
+function checkIcon(x,y,s,on){return `<g transform="translate(${x},${y}) scale(${s})"><rect x="-200" y="-140" width="400" height="280" rx="30" fill="#1A1E28" ${OL(8)}/><path d="M-90,-40 L-30,-40 L-30,-70 L40,-70 L40,-40 L90,-40 L90,60 L-90,60Z M90,-10 L120,-10 L120,30 L90,30" fill="${on?'#FF9A1A':'#3A3E48'}" ${OL(5)}/>${on?`<circle r="160" fill="#FF9A1A" opacity=".15"/>`:''}</g>`}
+// HUD кошелька
+function wallet(v,delta){
+ let s=`<g transform="translate(60,120)"><rect width="380" height="110" rx="55" fill="#16131b" opacity=".85" ${OL(6)}/><g transform="translate(60,55)"><rect x="-36" y="-26" width="72" height="52" rx="10" fill="#7FBF8A" ${OL(5)}/>${txt(0,14,'€',{size:36,weight:900,fill:'#2E6A3C'})}</g>${txt(120,74,Math.round(v).toLocaleString('ru-RU')+' €',{size:58,weight:900,fill:'#fff',anchor:'start',family:'Inter'})}</g>`;
+ if(delta)s+=`<g transform="translate(470,${190-delta[1]*40})" opacity="${1-delta[1]}">${txt(0,0,delta[0],{size:58,weight:900,fill:delta[0][0]==='+'?'#5AE07A':'#FF5A4E',stroke:'#000',sw:8,anchor:'start'})}</g>`;
+ return s;
+}
+
+function rustClose(t,k=1){ // гнилой порог крупно
+ let s=BG('#C9CCD2')+`<rect x="-500" y="900" width="2100" height="500" fill="#AEB2BA" ${OL(8)}/>`;
+ for(let i=0;i<12;i++){const x=-200+rnd(i)*1500,y=950+rnd(i+4)*380,r=40+rnd(i+8)*90;s+=`<ellipse cx="${x}" cy="${y}" rx="${r*k}" ry="${r*0.6*k}" fill="#9A5A2A" ${OL(4)}/><ellipse cx="${x+10}" cy="${y}" rx="${r*0.5*k}" ry="${r*0.3*k}" fill="#5A2A10"/>`}
+ s+=`<rect x="-500" y="1400" width="2100" height="1200" fill="#2A2A30"/>`;
+ return s;
+}
+function floorHole(t,k){ // салон: коврик поднимается, под ним дыра
+ let s=BG('#3A3A40')+`<rect x="80" y="500" width="920" height="1100" rx="40" fill="#4A4A52" ${OL(8)}/>`;
+ s+=`<ellipse cx="540" cy="1050" rx="170" ry="120" fill="#7A3A1A" ${OL(5)}/><ellipse cx="540" cy="1050" rx="120" ry="80" fill="#0A0A0A"/><ellipse cx="540" cy="1080" rx="80" ry="40" fill="#6A6A70" opacity=".6"/>`;
+ s+=`<g transform="translate(540,${lerp(1050,640,k)}) rotate(${lerp(0,-28,k)}) scale(1,${lerp(1,0.6,k)})"><rect x="-330" y="-380" width="660" height="760" rx="50" fill="#1E1E22" ${OL(8)}/>${[...Array(8)].map((_,i)=>`<path d="M-280,${-320+i*90} L280,${-320+i*90}" stroke="#2E2E34" stroke-width="18"/>`).join('')}</g>`;
+ return s;
+}
+function welding(t){
+ let s=garage()+overlay('#000',0.45);
+ s+=`<g transform="translate(260,1050)">${person({x:0,y:0,s:1.0,who:'welder',noBody:false,mouth:'flat',id:'wd'})}<rect x="-170" y="-200" width="340" height="300" rx="40" fill="#2A2A30" ${OL(8)}/><rect x="-110" y="-90" width="220" height="70" rx="10" fill="#1A3A2A" ${OL(6)}/></g>`;
+ s+=`<g transform="translate(700,1400)"><rect x="-500" y="-60" width="900" height="200" fill="#AEB2BA" ${OL(8)}/></g>`;
+ s+=limb(400,1350,520,1300,620,1360,'#3E5A7A',90)+`<rect x="600" y="1330" width="60" height="120" rx="14" fill="#C62828" ${OL(6)} transform="rotate(-30 630 1390)"/>`;
+ const fl=0.6+0.4*Math.sin(t*50);s+=`<circle cx="680" cy="1420" r="${60*fl}" fill="#BFE8FF" opacity=".9"/><circle cx="680" cy="1420" r="${300*fl}" fill="#8EC5FF" opacity=".25" style="mix-blend-mode:screen"/>`;
+ for(let i=0;i<16;i++){const a=rnd(i+Math.floor(t*12))*Math.PI*2,r=40+((t*3+rnd(i))%1)*260;s+=`<path d="M${680+Math.cos(a)*r},${1420+Math.sin(a)*r} l${Math.cos(a)*30},${Math.sin(a)*30+10}" stroke="#FFD36B" stroke-width="7" stroke-linecap="round"/>`}
+ return s;
+}
+function sprayCan(x,y,on,t){let s=`<g transform="translate(${x},${y}) rotate(-20)"><rect x="-60" y="-200" width="120" height="300" rx="24" fill="#2E2E33" ${OL(7)}/><rect x="-60" y="-100" width="120" height="100" fill="#E8C14E"/><rect x="-24" y="-250" width="48" height="50" fill="#9AA3B5" ${OL(6)}/></g>`;
+ if(on)for(let i=0;i<20;i++){const k=(t*2+rnd(i))%1;s+=`<circle cx="${x+40+k*400}" cy="${y-230+(rnd(i+3)-0.5)*k*200}" r="${4+k*8}" fill="#3A3A40" opacity="${(1-k)*0.6}"/>`}return s}
+
+function gauge(x,y,val,col,unit='мкм'){return `<g transform="translate(${x},${y})"><rect x="-130" y="-200" width="260" height="400" rx="40" fill="#E8C14E" ${OL(8)}/><rect x="-100" y="-160" width="200" height="140" rx="12" fill="#1A2A1E" ${OL(6)}/>${txt(0,-70,String(val),{size:72,weight:900,fill:col,family:'JetBrains Mono'})}${txt(0,-30,unit,{size:26,weight:800,fill:'#8EC5A0'})}<circle cx="0" cy="80" r="40" fill="#2E2E33" ${OL(6)}/><rect x="-24" y="200" width="48" height="90" fill="#9AA3B5" ${OL(6)}/></g>`}
+function doorGap(t,k){ // щель в двери: k=1 широкая, 0 ровная
+ let s=BG('#E9ECF1')+`<rect x="-500" y="400" width="1000" height="1200" fill="#E9ECF1" ${OL(8)}/><rect x="${540+60*k}" y="400" width="1000" height="1200" fill="#F4F6FA" ${OL(8)}/>`;
+ s+=`<rect x="${500}" y="400" width="${40+60*k}" height="1200" fill="#16131b"/>`;
+ s+=`<rect x="${700+60*k}" y="900" width="160" height="44" rx="20" fill="#9AA3B5" ${OL(6)}/>`;
+ return s;
+}
+function report(x,y,s,op=1){return `<g transform="translate(${x},${y}) scale(${s})" opacity="${op}"><rect x="-300" y="-400" width="600" height="800" rx="20" fill="#F4F1E8" ${OL(8)}/><rect x="-300" y="-400" width="600" height="110" rx="20" fill="#2E5A8C" ${OL(8)}/>${txt(0,-330,'ИСТОРИЯ АВТО',{size:44,weight:900})}${[['Владельцев','2'],['ДТП','1 · лёгкое'],['Геометрия','норма ✓'],['Пробег','подтверждён ✓']].map(([a,b],i)=>txt(-260,-200+i*110,a,{size:38,weight:700,fill:'#555',anchor:'start'})+txt(260,-200+i*110,b,{size:40,weight:900,fill:b.includes('✓')?'#2E9A4A':'#16131b',anchor:'end'})).join('')}<rect x="-260" y="250" width="240" height="110" fill="#C9D2DE" ${OL(5)}/><rect x="20" y="250" width="240" height="110" fill="#C9D2DE" ${OL(5)}/></g>`}
+
+function oilPuddle(x,y,s,t){return `<g transform="translate(${x},${y}) scale(${s})"><ellipse rx="${220+Math.sin(t*0.8)*10}" ry="50" fill="#1A1410" opacity=".9"/><ellipse cx="-60" cy="-10" rx="70" ry="12" fill="#6A5A9A" opacity=".5"/><ellipse cx="80" cy="8" rx="50" ry="8" fill="#4A8A7A" opacity=".5"/></g>`}
+function engineTop(t,o={}){ // моторный отсек сверху
+ let s=BG('#2A2E36')+`<rect x="40" y="500" width="1000" height="1000" rx="40" fill="#3A3E48" ${OL(8)}/>`;
+ s+=`<rect x="160" y="640" width="760" height="420" rx="40" fill="#9AA3B5" ${OL(8)}/>`+[0,1,2,3].map(i=>`<circle cx="${280+i*170}" cy="850" r="42" fill="#5A606C" ${OL(6)}/>`).join('');
+ s+=`<rect x="150" y="630" width="780" height="440" rx="44" fill="none" stroke="${o.newGasket?'#2E9A4A':'#16131b'}" stroke-width="${o.newGasket?18:10}"/>`;
+ if(o.oil)for(let i=0;i<4;i++){const k=(t*0.5+i*0.25)%1;s+=`<path d="M${200+i*220},1070 q-8,${30+k*80} 0,${50+k*120} q8,-20 0,-${50+k*120}Z" fill="#1A1410" opacity=".9"/>`}
+ s+=`<rect x="200" y="1150" width="680" height="260" rx="30" fill="#4A4E58" ${OL(8)}/><circle cx="300" cy="1280" r="70" fill="#2A2E36" ${OL(6)}/><circle cx="780" cy="1280" r="70" fill="#2A2E36" ${OL(6)}/>`;
+ return s;
+}
+function errIcon(x,y,s,on,label){return `<g transform="translate(${x},${y}) scale(${s})"><rect x="-260" y="-160" width="520" height="320" rx="30" fill="#1A1E28" ${OL(8)}/><path d="M-90,-60 L-30,-60 L-30,-90 L40,-90 L40,-60 L90,-60 L90,40 L-90,40Z M90,-30 L120,-30 L120,10 L90,10" fill="${on?'#FF9A1A':'#3A3E48'}" ${OL(5)}/>${txt(0,110,label,{size:56,weight:900,fill:on?'#FF9A1A':'#5A606C',family:'JetBrains Mono'})}${on?`<circle r="200" fill="#FF9A1A" opacity=".12"/>`:''}</g>`}
+function kit(x,y,s){return `<g transform="translate(${x},${y}) scale(${s})"><rect x="-260" y="-170" width="520" height="340" rx="24" fill="#F4F1E8" ${OL(8)}/><rect x="-260" y="-170" width="520" height="80" rx="24" fill="#2E5A8C" ${OL(8)}/>${txt(0,-115,'VANOS · ремкомплект',{size:34,weight:900})}${[0,1,2,3].map(i=>`<circle cx="${-170+i*110}" cy="20" r="40" fill="none" stroke="#16131b" stroke-width="14"/>`).join('')}${txt(0,130,'45 €',{size:48,weight:900,fill:'#C62828'})}</g>`}
+
+function laptopDiag(t,ok){return `<g transform="translate(540,1000)"><rect x="-380" y="-300" width="760" height="460" rx="24" fill="#2A2E36" ${OL(9)}/><rect x="-350" y="-270" width="700" height="400" fill="#0F2347"/>${txt(-320,-210,'CVT · Multitronic',{size:38,weight:900,anchor:'start'})}${[['Масло, км','98 400',!ok],['Износ ленты','8 %',false],['Адаптация',ok?'OK':'сброшена',!ok]].map(([a,b,bad],i)=>txt(-320,-130+i*80,a,{size:34,weight:700,fill:'#9AA3B5',anchor:'start'})+txt(320,-130+i*80,b,{size:38,weight:900,fill:bad?'#FF6A5A':'#7FE0A0',anchor:'end'})).join('')}<path d="M-460,160 L460,160 L520,240 L-520,240Z" fill="#3A3E48" ${OL(9)}/></g>`}
+function oilBottle(x,y,s){return `<g transform="translate(${x},${y}) scale(${s})"><path d="M-110,-160 L60,-160 L110,-100 L110,200 L-110,200Z" fill="#C62828" ${OL(8)}/><rect x="-20" y="-230" width="70" height="70" fill="#16131b" ${OL(6)}/><rect x="-80" y="-40" width="160" height="140" fill="#F4F1E8" ${OL(5)}/>${txt(0,40,'CVT',{size:48,weight:900,fill:'#16131b'})}</g>`}
+function forest(){let s=BG('#BFE0F0')+`<path d="M-500,1000 L1600,1000 L1600,2600 L-500,2600Z" fill="#7AA05A"/>`;for(let i=0;i<14;i++){const x=-400+i*150,h=300+rnd(i)*250;s+=`<path d="M${x},1000 L${x+70},${1000-h} L${x+140},1000Z" fill="${['#2E6A3C','#3A7A44','#25583A'][i%3]}" ${OL(5)}/>`}s+=`<rect x="-500" y="1150" width="2100" height="1400" fill="#8A7A5A"/>`;return s}
+
+function exhaust(x,y,s,stock){return `<g transform="translate(${x},${y}) scale(${s})">${stock?`<rect x="-300" y="-40" width="300" height="80" fill="#6A6A70" ${OL(7)}/><rect x="0" y="-90" width="260" height="180" rx="60" fill="#7A7A80" ${OL(8)}/><rect x="260" y="-30" width="90" height="60" fill="#6A6A70" ${OL(6)}/>`:`<rect x="-300" y="-40" width="560" height="80" fill="#D8DCE2" ${OL(7)}/><path d="M260,-40 L360,-80 L360,80 L260,40Z" fill="#E8C14E" ${OL(7)}/><ellipse cx="360" cy="0" rx="22" ry="80" fill="#16131b"/>`}</g>`}
+function heatGun(x,y,t){let s=`<g transform="translate(${x},${y}) rotate(-25)"><rect x="-60" y="-40" width="260" height="90" rx="20" fill="#E8C14E" ${OL(7)}/><rect x="200" y="-25" width="90" height="60" fill="#6A6A70" ${OL(6)}/><rect x="-20" y="40" width="70" height="170" rx="16" fill="#2E2E33" ${OL(6)}/></g>`;
+ for(let i=0;i<6;i++){const k=(t*2+i/6)%1;s+=`<path d="M${x+260+k*160},${y-130-k*80+Math.sin(k*12+i)*14} q20,-14 40,0" stroke="#FF8A3A" stroke-width="8" fill="none" opacity="${1-k}"/>`}return s}
+function riverside(){let s=BG('#A8D8F0')+`<circle cx="860" cy="300" r="80" fill="#FFE07A"/><path d="M-500,880 Q200,820 540,860 T1600,850 L1600,1000 L-500,1000Z" fill="#5A9A5A" ${OL(5)}/>`;
+ s+=`<rect x="-500" y="980" width="2100" height="240" fill="#5AA8D8"/>`;for(let i=0;i<6;i++)s+=`<path d="M${-300+i*330},${1040+(i%2)*80} l120,0" stroke="#D8F0FF" stroke-width="8" stroke-linecap="round"/>`;
+ s+=`<rect x="-500" y="1200" width="2100" height="1400" fill="#C9B88A"/>`;return s}
+function trunkLid(t,k){ // крышка багажника: дырки → шпаклёвка → покраска
+ let s=BG('#4A4E58')+`<rect x="140" y="700" width="800" height="520" rx="60" fill="${k>0.66?'#2E2E33':'#2E2E33'}" ${OL(9)}/>`;
+ for(const hx of [300,780]){s+=`<circle cx="${hx}" cy="820" r="26" fill="#0A0A0A"/>`;if(k>0.2)s+=`<ellipse cx="${hx}" cy="820" rx="70" ry="50" fill="#B8B4A8" opacity="${Math.min(1,(k-0.2)*4)}"/>`}
+ if(k>0.6)s+=`<rect x="140" y="700" width="800" height="520" rx="60" fill="#2E2E33" opacity="${Math.min(1,(k-0.6)*4)}"/>`;
+ if(k>0.85)s+=`<path d="M260,780 L460,780" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".7"/>`;
+ return s}
+
+function office(){let s=BG('#BFDCF0');for(let i=0;i<4;i++){const x=-200+i*360,h=900+rnd(i+7)*300;s+=`<rect x="${x}" y="${1050-h}" width="300" height="${h}" fill="${['#6A8AA8','#7A9AB8','#5A7A98','#8AAAC8'][i]}" ${OL(6)}/>`;for(let r=0;r<10;r++)for(let c=0;c<4;c++)s+=`<rect x="${x+20+c*70}" y="${1080-h+r*80}" width="50" height="55" fill="#CFE6F8" opacity=".6"/>`}
+ s+=`<rect x="-500" y="1050" width="2100" height="1500" fill="#9A9AA2"/><path d="M-500,1050 L1600,1050" stroke="#D8D8DE" stroke-width="16"/>`;return s}
+function strut(x,y,s,t,bub){let r=`<g transform="translate(${x},${y}) scale(${s})"><rect x="-40" y="-420" width="80" height="260" fill="#9AA3B5" ${OL(7)}/><rect x="-130" y="-170" width="260" height="300" rx="90" fill="#2A2A30" ${OL(8)}/><rect x="-50" y="130" width="100" height="260" fill="#6A6A70" ${OL(7)}/>`;
+ r+=`<path d="M-130,-60 Q0,-30 130,-60 M-130,30 Q0,60 130,30" fill="none" stroke="#4A4A52" stroke-width="8"/>`;
+ if(bub)for(let i=0;i<9;i++){const k=(t*0.7+rnd(i))%1;r+=`<circle cx="${100+rnd(i+2)*60+k*20}" cy="${-40+rnd(i+5)*80-k*60}" r="${8+k*26}" fill="#E9F6FF" opacity="${(1-k)*0.9}" ${OL(3)}/>`}
+ return r+`</g>`}
+function compressor(x,y,s,t,on){return `<g transform="translate(${x+(on?Math.sin(t*90)*3:0)},${y}) scale(${s})"><rect x="-150" y="-90" width="300" height="180" rx="30" fill="#3A3E48" ${OL(8)}/><circle cx="-60" cy="0" r="55" fill="#6A6A70" ${OL(6)}/><rect x="40" y="-40" width="80" height="80" fill="#C62828" ${OL(5)}/></g>`}
+
+function mouse(x,y,s,t,flip){const b=Math.sin(t*20)*4;return `<g transform="translate(${x},${y+b}) scale(${flip?-s:s},${s})"><path d="M60,10 Q140,30 170,-20" fill="none" stroke="#D8A0A0" stroke-width="7" stroke-linecap="round"/><ellipse cx="0" cy="0" rx="70" ry="44" fill="#8A8A92" ${OL(6)}/><circle cx="-60" cy="-36" r="24" fill="#A8A8B0" ${OL(5)}/><circle cx="-60" cy="-36" r="12" fill="#E8B0B0"/><circle cx="-78" cy="-6" r="7" fill="#16131b"/><circle cx="-112" cy="6" r="7" fill="#E07A8A"/></g>`}
+function mountains(){let s=BG('#A8D0F0');s+=`<path d="M-500,1000 L-100,420 L250,860 L560,360 L900,820 L1250,460 L1600,1000Z" fill="#7A8AA8" ${OL(6)}/><path d="M-100,420 L-10,550 L-180,540Z M560,360 L660,500 L470,490Z M1250,460 L1340,580 L1160,580Z" fill="#FFF"/>`;
+ s+=`<path d="M-500,1000 Q300,880 1600,980 L1600,1100 L-500,1100Z" fill="#5A8A4A"/><rect x="-500" y="1080" width="2100" height="1500" fill="#6A6E78"/>`;return s}
+function wireClose(t,fixed){let s=BG('#3A2E24')+`<rect x="-500" y="700" width="2100" height="900" fill="#5A4636"/>`;
+ for(let i=0;i<30;i++)s+=`<path d="M${rnd(i)*1080},${760+rnd(i+9)*800} l${30+rnd(i+3)*40},${-10+rnd(i+5)*20}" stroke="#C9A870" stroke-width="5"/>`;
+ const cols=['#C62828','#E8C14E','#2E5A8C','#2E9A4A'];
+ cols.forEach((c,i)=>{const y=980+i*70;if(fixed||i!==1)s+=`<path d="M-100,${y} C300,${y-40} 700,${y+40} 1200,${y}" stroke="${c}" stroke-width="30" fill="none" ${'stroke-linecap="round"'}/>`;
+  else s+=`<path d="M-100,${y} C200,${y-30} 380,${y+10} 470,${y}" stroke="${c}" stroke-width="30" fill="none"/><path d="M470,${y} l20,-8 l10,14 l14,-10" stroke="#C9A870" stroke-width="10" fill="none"/><path d="M610,${y+6} C760,${y+30} 900,${y-30} 1200,${y}" stroke="${c}" stroke-width="30" fill="none"/><path d="M610,${y+6} l-16,10 l-8,-14" stroke="#C9A870" stroke-width="10" fill="none"/>`});
+ if(fixed)s+=`<rect x="440" y="1030" width="200" height="50" rx="20" fill="#16131b" ${OL(5)}/>`;
+ return s}
+
+// ---------- Детальные машины (вид сбоку), серия 8+ ----------
+// carHD({x,y,s,model,col,flip,spin,low,rust,dirt,shine,smoke,steam,puddle,fog,lights})
+// y — линия земли под колёсами; машина смотрит вправо.
+let _hd=0;
+const shade=(hex,f)=>{const n=parseInt(hex.slice(1),16);let r=n>>16,g=(n>>8)&255,b=n&255;const m=v=>Math.max(0,Math.min(255,Math.round(f<0?v*(1+f):v+(255-v)*f)));return '#'+[m(r),m(g),m(b)].map(v=>v.toString(16).padStart(2,'0')).join('')};
+const HD={
+ cayenne:{wb:[-345,370],r:100,clr:55,rails:[-330,40,-436],calip:'#D8322C',rim:'twin',rimCol:'#C9CED6',
+  body:'M598,-95 C612,-130 612,-172 598,-198 L585,-226 C520,-250 380,-262 250,-276 C200,-330 140,-395 80,-415 C0,-428 -230,-425 -370,-408 C-460,-394 -535,-352 -572,-300 L-590,-252 C-601,-200 -606,-150 -600,-102 L-585,-62 L585,-60 Z',
+  dlo:'M232,-290 C175,-342 122,-392 84,-404 C0,-414 -230,-412 -366,-396 C-440,-384 -500,-350 -532,-312 L-528,-300 C-300,-300 0,-296 232,-290 Z',
+  glass:['M212,-293 C168,-336 122,-380 88,-394 L-8,-398 L-8,-295 Z','M-32,-296 L-32,-399 L-282,-402 L-300,-298 Z','M-326,-298 L-306,-398 L-366,-392 C-432,-380 -488,-350 -516,-314 L-512,-302 Z'],
+  doors:'M232,-286 L242,-210 C248,-150 250,-100 252,-68 M-20,-292 L-20,-66 M-302,-296 L-300,-210 C-296,-175 -272,-140 -228,-112',
+  handles:[[110,-262],[-170,-262]],mirror:'M214,-300 L270,-306 C288,-300 288,-279 268,-274 L222,-278 Z',
+  head:'M585,-226 C560,-250 520,-264 468,-262 C468,-238 480,-214 498,-200 C540,-196 575,-196 598,-198 Z',fender:'M250,-272 C330,-285 420,-282 500,-262',
+  tail:'M-590,-252 L-556,-258 L-552,-214 L-596,-208 Z',
+  intake:'M604,-150 L560,-148 L556,-104 L600,-100 Z',fogl:[578,-122],marker:[560,-182],
+  belt:-288,clad:[-80,-55],exhaust:[-590,-70],badge:'PORSCHE'},
+ gclass:{wb:[-350,362],r:98,clr:60,calip:'#5A5E68',rim:'five',rimCol:'#B8BEC8',boxy:true,
+  body:'M572,-75 L578,-250 L560,-264 L300,-272 L286,-288 L216,-455 L204,-470 L-560,-473 L-576,-460 L-582,-80 L-562,-64 L560,-64 Z',
+  dlo:'M212,-294 L218,-452 L-556,-456 L-556,-294 Z',
+  glass:['M198,-300 L204,-442 L-40,-444 L-40,-300 Z','M-64,-300 L-64,-444 L-300,-445 L-300,-300 Z','M-324,-300 L-324,-446 L-544,-447 L-544,-300 Z'],
+  doors:'M216,-290 L220,-66 M-52,-296 L-52,-66 M-312,-296 L-312,-170',
+  handles:[[150,-268],[-112,-268]],mirror:'M196,-304 L250,-308 L252,-262 L198,-266 Z',
+  head:'M560,-262 L582,-258 L586,-200 L572,-196 Z',tail:'M-584,-250 L-570,-250 L-570,-150 L-584,-150 Z',
+  bumperF:'M572,-150 L612,-150 L612,-80 L572,-76 Z',bumperR:'M-582,-150 L-612,-150 L-612,-84 L-582,-82 Z',
+  spare:[-626,-300],strip:-205,flare:true,blinker:[505,-278],belt:-292,drip:-466,exhaust:[-560,-66],badge:'G'},
+ rs6:{wb:[-345,367],r:92,clr:58,calip:'#2E2E33',rim:'twin',rimCol:'#8E949C',rails:[-470,20,-386],
+  body:'M610,-70 C622,-100 622,-150 608,-178 L590,-205 C500,-226 380,-240 250,-254 C180,-305 120,-350 60,-366 C-40,-376 -350,-376 -520,-366 C-560,-360 -590,-330 -600,-280 L-608,-200 C-616,-160 -616,-110 -606,-72 L-585,-58 L590,-58 Z',
+  dlo:'M232,-266 C170,-312 118,-350 64,-358 C-40,-366 -350,-366 -515,-357 C-548,-348 -572,-320 -580,-282 L-575,-268 C-300,-268 0,-267 232,-266 Z',
+  glass:['M215,-270 C165,-308 118,-342 68,-350 L-20,-354 L-20,-271 Z','M-44,-271 L-44,-355 L-290,-357 L-300,-271 Z','M-322,-271 L-312,-357 L-510,-352 C-540,-344 -560,-320 -566,-286 L-562,-272 Z'],
+  doors:'M238,-262 L246,-190 C250,-140 254,-100 256,-62 M-32,-268 L-32,-60 M-310,-270 L-310,-200 C-306,-170 -282,-140 -240,-118',
+  handles:[[110,-240],[-175,-240]],mirror:'M218,-274 L270,-280 C286,-274 286,-256 268,-252 L224,-254 Z',
+  head:'M590,-205 C555,-212 520,-218 488,-218 L494,-186 C540,-182 585,-180 608,-178 Z',tail:'M-600,-280 L-566,-286 L-564,-236 L-606,-232 Z',
+  intake:'M616,-140 L570,-138 L566,-96 L612,-94 Z',belt:-262,exhaust:[-600,-64],twin:true,badge:'RS6',badgePos:[540,-150],fender:'M260,-250 C340,-262 430,-258 500,-232'},
+ lc100:{wb:[-350,362],r:100,clr:62,calip:'#5A5E68',rim:'five',rimCol:'#C9CED6',rails:[-520,120,-468],
+  body:'M590,-80 L598,-210 L585,-245 C500,-258 380,-266 270,-272 C230,-330 190,-400 160,-440 C100,-452 -350,-455 -560,-450 L-590,-420 L-600,-260 L-604,-100 L-585,-66 L585,-66 Z',
+  dlo:'M252,-282 C220,-330 185,-395 160,-428 L-555,-435 L-570,-410 L-575,-290 C-300,-288 0,-285 252,-282 Z',
+  glass:['M235,-286 C205,-330 178,-385 158,-418 L-10,-422 L-10,-288 Z','M-34,-289 L-34,-423 L-300,-426 L-300,-290 Z','M-324,-290 L-324,-427 L-550,-431 L-562,-408 L-565,-292 Z'],
+  doors:'M256,-278 L262,-200 C266,-150 268,-110 270,-72 M-22,-286 L-22,-70 M-312,-290 L-312,-210 C-308,-178 -284,-148 -244,-124',
+  handles:[[120,-262],[-165,-262]],mirror:'M236,-294 L292,-300 C308,-294 308,-272 290,-266 L242,-270 Z',
+  head:'M585,-245 C560,-250 530,-254 500,-254 L504,-212 L598,-210 Z',tail:'M-600,-300 L-578,-300 L-578,-200 L-602,-200 Z',
+  clad:[-108,-66],belt:-284,exhaust:[-590,-70],marker:[570,-190],badge:'LC'},
+ golfr:{wb:[-320,325],r:92,clr:48,calip:'#2E5A8C',rim:'tele',rimCol:'#D8DCE2',
+  body:'M535,-62 C547,-95 548,-150 535,-176 L515,-200 C430,-221 330,-236 220,-251 C150,-300 92,-346 40,-362 C-60,-370 -220,-370 -300,-360 C-390,-348 -455,-318 -492,-268 L-506,-200 C-516,-160 -516,-112 -506,-70 L-482,-55 L480,-55 Z',
+  dlo:'M202,-260 C142,-308 92,-344 46,-353 L-286,-351 C-312,-330 -330,-300 -340,-262 C-200,-262 0,-261 202,-260 Z',
+  glass:['M188,-264 C140,-304 96,-336 52,-346 L-38,-347 L-38,-266 Z','M-60,-266 L-60,-347 L-282,-346 C-312,-330 -330,-300 -336,-268 Z'],
+  doors:'M205,-258 L212,-190 C216,-140 222,-100 226,-62 M-50,-262 L-50,-58 M-360,-266 L-362,-200 C-360,-170 -340,-140 -300,-118',
+  handles:[[110,-238],[-180,-238]],mirror:'M190,-268 L240,-274 C256,-268 256,-250 238,-246 L196,-248 Z',
+  head:'M515,-200 C482,-206 452,-213 425,-213 L432,-184 C470,-181 510,-178 535,-176 Z',
+  tail:'M-490,-272 L-458,-266 L-460,-216 L-503,-212 Z',intake:'M540,-130 L505,-128 L502,-90 L538,-88 Z',
+  belt:-258,exhaust:[-505,-60],twin:true,badge:'R32'}
+};
+function rimHD(cx,cy,R,o,m){const sp=o.spin||0,rc=o.rimCol||m.rimCol;let s=`<g transform="translate(${cx},${cy})">`;
+ s+=`<circle r="${R}" fill="#1C1C21" ${OL(7)}/><circle r="${R*0.86}" fill="none" stroke="#33333A" stroke-width="${R*0.05}"/>`;
+ s+=`<circle r="${R*0.66}" fill="#24242A"/><circle r="${R*0.5}" fill="#8E929A"/><circle r="${R*0.5}" fill="none" stroke="#6E727A" stroke-width="3" stroke-dasharray="6 5"/>`;
+ s+=`<path d="M${R*-0.18},${R*-0.6} A${R*0.6},${R*0.6} 0 0 0 ${R*-0.52},${R*-0.3} L${R*-0.36},${R*-0.2} A${R*0.42},${R*0.42} 0 0 1 ${R*-0.12},${R*-0.42} Z" fill="${o.calip||m.calip}" ${OL(3)}/>`;
+ s+=`<g transform="rotate(${sp*57.3})">`;
+ const n=m.rim==='twin'?5:m.rim==='tele'?5:5;
+ for(let i=0;i<n;i++){const a=i*360/n;
+  if(m.rim==='twin')for(const d of [-7,7])s+=`<path d="M${-R*0.05},${-R*0.15} L${-R*0.07},${-R*0.64} L${R*0.07},${-R*0.64} L${R*0.05},${-R*0.15}Z" transform="rotate(${a+d})" fill="${rc}" stroke="#4A4E56" stroke-width="2"/>`;
+  else if(m.rim==='tele')s+=`<path d="M${-R*0.09},${-R*0.15} L${-R*0.2},${-R*0.64} L${R*0.2},${-R*0.64} L${R*0.09},${-R*0.15}Z" transform="rotate(${a})" fill="${rc}" stroke="#4A4E56" stroke-width="2"/><circle cy="${-R*0.46}" r="${R*0.05}" fill="#24242A" transform="rotate(${a})"/>`;
+  else s+=`<path d="M${-R*0.12},${-R*0.15} L${-R*0.15},${-R*0.64} L${R*0.15},${-R*0.64} L${R*0.12},${-R*0.15}Z" transform="rotate(${a})" fill="${rc}" stroke="#4A4E56" stroke-width="2"/>`}
+ for(let i=0;i<5;i++)s+=`<circle cx="0" cy="${-R*0.1}" r="${R*0.025}" fill="#3A3E46" transform="rotate(${i*72+36})"/>`;
+ s+=`</g><circle r="${R*0.67}" fill="none" stroke="${shade(rc,-0.25)}" stroke-width="${R*0.05}"/><circle r="${R*0.67}" fill="none" ${OL(3)}/><circle r="${R*0.17}" fill="${rc}" ${OL(3)}/><circle r="${R*0.07}" fill="#24242A"/>`;
+ return s+`</g>`}
+function carHD(o){
+ const m=HD[o.model||'cayenne'],col=o.col||'#C9CED6',sc=o.s||1,id='hd'+(_hd++),low=o.low||0,R=m.r;
+ const dk=shade(col,-0.35),lt=shade(col,0.45);
+ let s=`<g transform="translate(${o.x},${o.y}) scale(${o.flip?-sc:sc},${sc})">`;
+ s+=`<defs><clipPath id="${id}c"><path d="${m.body}"/></clipPath><linearGradient id="${id}g" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#5A7A9A"/><stop offset=".5" stop-color="#2A3A50"/><stop offset="1" stop-color="#1A2230"/></linearGradient></defs>`;
+ if(o.puddle)s+=`<ellipse cx="${m.wb[1]-120}" cy="8" rx="${150*o.puddle}" ry="${24*o.puddle}" fill="#4ADB7A" opacity=".7" ${OL(3)}/><ellipse cx="${m.wb[1]-150}" cy="4" rx="${50*o.puddle}" ry="6" fill="#B8FFD0" opacity=".7"/>`;
+ s+=`<ellipse cx="0" cy="6" rx="640" ry="34" fill="#000" opacity=".28"/>`;
+ // арки (за кузовом) и колёса
+ const wy=-R;
+ s+=`<g transform="translate(0,${low})">`;
+ if(m.spare)s+=`<rect x="${m.spare[0]-20}" y="${m.spare[1]-95}" width="60" height="190" rx="14" fill="${dk}" ${OL(6)}/>`;
+ s+=`<path d="${m.body}" fill="${col}" ${OL(8)}/>`;
+ s+=`<g clip-path="url(#${id}c)">`;
+ s+=`<rect x="-700" y="-170" width="1400" height="180" fill="#000" opacity=".16"/><rect x="-700" y="-520" width="1400" height="${520+m.belt-20}" fill="#fff" opacity=".07"/>`;
+ s+=`<path d="M-700,${m.belt+6} L700,${m.belt+6}" stroke="${lt}" stroke-width="10" opacity=".7"/>`;
+ if(m.clad)s+=`<rect x="-700" y="${m.clad[0]}" width="1400" height="40" fill="#2A2A30" opacity=".85"/>`;
+ if(m.strip)s+=`<rect x="-700" y="${m.strip}" width="1400" height="20" fill="#1E1E22"/>`;
+ if(o.rust){for(let i=0;i<9;i++){const x=[-520,-440,-250,-120,90,280,430,520,-330][i],y=[-90,-110,-80,-140,-75,-100,-120,-85,-250][i];s+=`<ellipse cx="${x}" cy="${y}" rx="${26+rnd(i)*26}" ry="${12+rnd(i+3)*10}" fill="#9A5226" opacity="${o.rust*0.9}"/><circle cx="${x+8}" cy="${y-3}" r="5" fill="#5A2A10" opacity="${o.rust}"/>`}}
+ if(o.flood)s+=`<rect x="-700" y="-205" width="1400" height="210" fill="#6A5232" opacity="${0.35*o.flood}"/><path d="M-700,-205 ${[...Array(28)].map((_,i)=>`L${-700+i*52},${-205+(i%2?6:-4)}`).join(' ')}" stroke="#4A3A22" stroke-width="6" fill="none" opacity="${o.flood}"/>`;
+ if(o.dirt)s+=`<path d="M-700,0 L700,0 L700,-80 Q300,-110 0,-70 Q-300,-100 -700,-80Z" fill="#6A5A40" opacity="${o.dirt*0.55}"/>`;
+ s+=`</g>`;
+ for(const wx of m.wb)s+=`<path d="M${wx-R-22},${-m.clr+2} A${R+22},${R+22} 0 0 1 ${wx+R+22},${-m.clr+2} Z" fill="#141418"/>`;
+ for(const wx of m.wb)s+=`<path d="M${wx-R-24},${-m.clr} A${R+24},${R+24} 0 0 1 ${wx+R+24},${-m.clr}" fill="none" stroke="${m.flare?'#1E1E22':dk}" stroke-width="${m.flare?22:8}"/>`;
+ // окна
+ s+=`<path d="${m.dlo}" fill="#16131b" ${OL(5)}/>`;
+ m.glass.forEach(g=>{s+=`<path d="${g}" fill="url(#${id}g)"/>`});
+ s+=`<g clip-path="url(#${id}c)" opacity=".28">${[0,1,2].map(i=>`<path d="M${200-i*260},-480 L${260-i*260},-480 L${120-i*260},-250 L${60-i*260},-250Z" fill="#fff"/>`).join('')}</g>`;
+ if(o.tint)m.glass.forEach(g=>{s+=`<path d="${g}" fill="#000" opacity="${o.tint}"/>`});
+ if(m.rails)s+=`<rect x="${m.rails[0]}" y="${m.rails[2]}" width="${m.rails[1]-m.rails[0]}" height="12" rx="6" fill="#2A2A30" ${OL(4)}/><rect x="${m.rails[0]+20}" y="${m.rails[2]+8}" width="24" height="14" fill="#2A2A30"/><rect x="${m.rails[1]-44}" y="${m.rails[2]+8}" width="24" height="14" fill="#2A2A30"/>`;
+ if(m.drip)s+=`<path d="M200,${m.drip} L-560,${m.drip}" stroke="${dk}" stroke-width="6"/>`;
+ // швы, ручки, зеркало
+ if(m.fender)s+=`<path d="${m.fender}" fill="none" stroke="${lt}" stroke-width="8" stroke-linecap="round"/>`;
+ s+=`<path d="${m.doors}" fill="none" stroke="${shade(col,-0.55)}" stroke-width="4"/>`;
+ for(const [hx,hy] of m.handles)s+=`<rect x="${hx-32}" y="${hy-7}" width="64" height="15" rx="7" fill="${dk}" ${OL(3)}/>`;
+ s+=`<path d="${m.mirror}" fill="${col}" ${OL(5)}/>`;
+ // светотехника
+ const fog=o.fog||0;
+ s+=`<path d="${m.head}" fill="${fog>0.5?'#D8D0B0':'#EEF6FF'}" ${OL(5)}/>`;if(fog>0)s+=`<path d="${m.head}" fill="#B8A870" opacity="${fog*0.7}"/>`;
+ if(o.lights)s+=`<path d="M590,-215 L1300,-320 L1300,-40 Z" fill="#FFF6C8" opacity=".3"/>`;
+ s+=`<path d="${m.tail}" fill="#D8322C" ${OL(4)}/>`;
+ if(m.intake)s+=`<path d="${m.intake}" fill="#1E1E22" ${OL(3)}/>`;
+ if(m.fogl)s+=`<circle cx="${m.fogl[0]}" cy="${m.fogl[1]}" r="12" fill="#EEF6FF" ${OL(3)}/>`;
+ if(m.marker)s+=`<rect x="${m.marker[0]-14}" y="${m.marker[1]-5}" width="28" height="10" rx="4" fill="#F0A030"/>`;
+ if(m.blinker)s+=`<rect x="${m.blinker[0]-24}" y="${m.blinker[1]-12}" width="48" height="16" rx="5" fill="#F0A030" ${OL(3)}/>`;
+ if(m.bumperF)s+=`<path d="${m.bumperF}" fill="#1E1E22" ${OL(4)}/><path d="${m.bumperR}" fill="#1E1E22" ${OL(4)}/>`;
+ if(m.spare)s+=`<circle cx="${m.spare[0]}" cy="${m.spare[1]}" r="20" fill="#9AA3B5" ${OL(3)}/>`;
+ const ex=m.exhaust;s+=`<rect x="${ex[0]-30}" y="${ex[1]-8}" width="40" height="16" rx="7" fill="#B8BEC8" ${OL(3)}/>`;if(m.twin)s+=`<rect x="${ex[0]-30}" y="${ex[1]+10}" width="40" height="14" rx="6" fill="#B8BEC8" ${OL(3)}/>`;
+ if(m.badgePos)s+=`<g transform="translate(${m.badgePos[0]},${m.badgePos[1]})"><rect x="-26" y="-12" width="52" height="22" rx="4" fill="#16131b"/>${txt(0,5,m.badge,{size:14,weight:900,fill:'#E8E8EC'})}</g>`;
+ if(m.badge==='R32')s+=`<g transform="translate(470,-150)"><rect x="-22" y="-12" width="44" height="22" rx="4" fill="#16131b"/>${txt(0,5,'R32',{size:14,weight:900,fill:'#E8E8EC'})}</g>`;
+ s+=`</g>`;
+ for(const wx of m.wb)s+=rimHD(wx,wy,R,o,m);
+ if(o.shine){for(let i=0;i<5;i++){const tw=(FRAME*0.07+i*0.2)%1,a=Math.max(0,Math.sin(tw*Math.PI*2))*o.shine,x=[-420,-60,260,470,-250][i],y=[-300,-420,-250,-200,-150][i]+low;s+=`<path d="M${x},${y-30*a} L${x+7*a},${y} L${x},${y+30*a} L${x-7*a},${y}Z M${x-30*a},${y} L${x},${y-7*a} L${x+30*a},${y} L${x},${y+7*a}Z" fill="#fff"/>`}}
+ if(o.smoke)for(let i=0;i<4;i++){const k2=(FRAME*0.03+i*0.25)%1;s+=`<circle cx="${m.exhaust[0]-40-k2*200}" cy="${m.exhaust[1]-k2*80}" r="${20+k2*50}" fill="#9A9AA2" opacity="${(1-k2)*0.5}"/>`}
+ if(o.steam)for(let i=0;i<5;i++){const k2=(FRAME*0.025+i*0.2)%1;s+=`<circle cx="${380+Math.sin(i*3+k2*4)*60}" cy="${-280-k2*260+low}" r="${30+k2*60}" fill="#F4F8FF" opacity="${(1-k2)*0.6*o.steam}"/>`}
+ return s+`</g>`;
+}
+// развал V8 сверху
+function vValley(t,o={}){let s=BG('#2A2E36')+`<rect x="40" y="420" width="1000" height="1180" rx="40" fill="#3A3E48" ${OL(8)}/>`;
+ for(const side of [-1,1])s+=`<rect x="${540+side*260-150}" y="560" width="300" height="760" rx="40" fill="#8A9098" ${OL(8)}/>`+[0,1,2,3].map(i=>`<circle cx="${540+side*260}" cy="${650+i*180}" r="40" fill="#5A606C" ${OL(5)}/>`).join('');
+ s+=`<rect x="420" y="560" width="240" height="760" fill="#1E1E22"/>`;
+ const pc=o.newPipes?'#C9CED6':'#E8DCC0';
+ for(let i=0;i<3;i++){const x=470+i*70;s+=`<rect x="${x-18}" y="580" width="36" height="720" rx="18" fill="${pc}" ${OL(5)}/>`;
+  if(!o.newPipes&&i===1)s+=`<path d="M${x-14},900 l10,20 l-8,16 l12,18" stroke="#16131b" stroke-width="6" fill="none"/>`}
+ if(!o.newPipes&&o.leak){for(let i=0;i<5;i++){const k=(t*0.8+i*0.2)%1;s+=`<ellipse cx="${540+Math.sin(i*2)*20}" cy="${940+k*380}" rx="${10+k*6}" ry="${16+k*10}" fill="#4ADB7A" opacity="${1-k*0.5}"/>`}s+=`<ellipse cx="540" cy="1330" rx="110" ry="26" fill="#4ADB7A" opacity=".8"/>`}
+ if(o.intake)s+=`<rect x="${o.intake>0.5?140:330}" y="${o.intake>0.5?380:520}" width="420" height="${o.intake>0.5?120:820}" rx="40" fill="#2A2A30" opacity="${o.intake>0.5?0.9:1}" ${OL(8)}/>`;
+ return s}
+
+const L=[[0.0, 5.341], [5.691, 5.401], [11.442, 5.062], [16.854, 4.69], [21.894, 3.949], [26.193, 7.616], [34.159, 5.721], [40.23, 5.526], [46.107, 6.316], [52.772, 6.734], [59.856, 4.644], [64.85, 3.947], [69.148, 5.016], [74.513, 10.542], [85.405, 9.892], [95.797, 4.876]];const TOTAL_=103.27;
+const ln=i=>i<=1?0:L[i-1][0],le=i=>L[i-1][0]+L[i-1][1];
+function seq(arr){arr.forEach((x,k)=>S(x[0],k<arr.length-1?arr[k+1][0]:TOTAL_,x[1]))}
+// «ПЕРЕКУП С НУЛЯ» — серия 9: «Честный пробег»
+const START=10105;
+const EV=[[ln(5)+2.6,-6000],[ln(7)+2.6,-140],[ln(9)+4.6,-220],[ln(12)+0.8,8200]];
+function money(G){let v=START,d=null;for(const [t,dv] of EV){if(G>=t){const k=clamp((G-t)/0.6);v+=dv*(G>=t+0.6?1:k);if(G<t+1.4)d=[(dv>0?'+':'−')+Math.abs(dv).toLocaleString('ru-RU')+' €',clamp((G-t)/1.4)]}}return wallet(v,d)}
+const W_=(G,extra='')=>money(G)+extra;
+const GOLF={model:'golfr',col:'#1E4A9A'};
+const stamp=(t,a,text,col='#FF5A4E',y=500,sz=90)=>{const k=prog(t,a,a+0.3);return `<g opacity="${k}" transform="translate(540,${y}) rotate(-5) scale(${lerp(1.5,1,k)})">${txt(0,0,text,{size:sz,weight:900,fill:col,stroke:'#000',sw:12})}</g>`};
+const D=(t,s,o)=>txt(0,0,t,{fill:'#16131b',...o});
+function track(t){let s=BG('#9ED0F0')+`<rect x="-500" y="520" width="2100" height="300" fill="#8A8A90" ${OL(6)}/>`;for(let r=0;r<4;r++)for(let i=0;i<30;i++)s+=`<circle cx="${-400+i*70+(r%2)*35}" cy="${560+r*60}" r="16" fill="${['#FF5A4E','#4FA3FF','#E8C14E','#F4F1E8'][(i+r)%4]}"/>`;
+ s+=`<rect x="-500" y="820" width="2100" height="60" fill="#5A8A4A"/><rect x="-500" y="880" width="2100" height="1700" fill="#4A4E58"/>`;
+ for(let i=0;i<24;i++)s+=`<rect x="${-500+i*90}" y="880" width="90" height="34" fill="${i%2?'#FF5A4E':'#F4F1E8'}"/>`;
+ s+=`<path d="M-500,1700 L1600,1700" stroke="#F4F1E8" stroke-width="10" stroke-dasharray="60 40"/>`;return s}
+function vinScreen(t){let s=garage()+overlay('#000',0.35)+`<g transform="translate(540,1000)"><rect x="-420" y="-330" width="840" height="560" rx="24" fill="#2A2E36" ${OL(9)}/><rect x="-390" y="-300" width="780" height="500" fill="#0F2347"/>`;
+ s+=txt(-360,-240,'VIN: WVWZZZ1KZ6W•••••',{size:34,weight:800,anchor:'start',fill:'#9AF6FF',family:'JetBrains Mono'});
+ const rows=[['2019 · ТО','201 300 км','#E9ECF1'],['2021 · ТО','289 400 км','#FF5A4E'],['2024 · продажа','140 000 км','#E8C14E']];
+ rows.forEach((r,i)=>{const op=prog(t,0.4+i*0.6,0.7+i*0.6);s+=`<g opacity="${op}">${txt(-360,-150+i*90,r[0],{size:38,weight:700,anchor:'start'})}${txt(360,-150+i*90,r[1],{size:42,weight:900,anchor:'end',fill:r[2],family:'JetBrains Mono'})}</g>`});
+ if(t>2.4)s+=`<g opacity="${prog(t,2.4,2.7)}">${txt(0,140,'⚠ ПРОБЕГ СКРУЧЕН',{size:52,weight:900,fill:'#FF5A4E'})}</g>`;
+ return s+`</g>`}
+function embank(t){let s=BG('#141A36');for(let i=0;i<40;i++)s+=`<circle cx="${rnd(i)*1080}" cy="${rnd(i+50)*500}" r="${1+rnd(i+9)*2.5}" fill="#fff" opacity="${0.4+0.4*Math.sin(t*2+i)}"/>`;
+ for(let i=0;i<7;i++){const x=-200+i*210,h=300+rnd(i+3)*420;s+=`<rect x="${x}" y="${900-h}" width="170" height="${h}" fill="#232A4A" ${OL(5)}/>`;for(let r=0;r<Math.floor(h/70);r++)for(let c=0;c<3;c++)if(rnd(i*31+r*7+c)>0.45)s+=`<rect x="${x+18+c*50}" y="${930-h+r*70}" width="30" height="36" fill="#FFD36B" opacity=".85"/>`}
+ s+=`<rect x="-500" y="900" width="2100" height="230" fill="#0E1430"/>`;for(let i=0;i<14;i++)s+=`<path d="M${rnd(i)*1080},${930+rnd(i+5)*180} l${40+rnd(i+2)*80},0" stroke="#FFD36B" stroke-width="5" opacity="${0.3+0.3*Math.sin(t*3+i)}"/>`;
+ s+=`<rect x="-500" y="1120" width="2100" height="30" fill="#5A6078"/><rect x="-500" y="1150" width="2100" height="1400" fill="#3A3E50"/>`;
+ for(let i=0;i<5;i++){const x=40+i*250;s+=`<rect x="${x}" y="880" width="12" height="270" fill="#2A2E40"/><circle cx="${x+6}" cy="880" r="22" fill="#FFE9A8"/><circle cx="${x+6}" cy="880" r="90" fill="#FFE9A8" opacity=".15"/>`}
+ return s}
+function receipt(x,y,s,lines,total){return `<g transform="translate(${x},${y}) scale(${s}) rotate(-3)"><path d="M-220,-300 L220,-300 L220,300 ${[...Array(11)].map((_,i)=>`L${220-i*40-20},${i%2?300:320}`).join(' ')} L-220,300Z" fill="#F4F1E8" ${OL(7)}/>${txt(0,-240,'ЧЕК',{size:46,weight:900,fill:'#16131b'})}${lines.map((l,i)=>txt(-190,-160+i*60,l[0],{size:30,weight:700,anchor:'start',fill:'#16131b'})+txt(190,-160+i*60,l[1],{size:30,weight:800,anchor:'end',fill:'#16131b'})).join('')}<path d="M-190,${-160+lines.length*60-20} L190,${-160+lines.length*60-20}" stroke="#16131b" stroke-width="3" stroke-dasharray="8 6"/>${txt(0,-160+lines.length*60+40,total,{size:44,weight:900,fill:'#16131b'})}</g>`}
+function road(t,speed){let s=BG('#BFE0F0')+`<rect x="-500" y="1000" width="2100" height="1600" fill="#5A5E68"/>`;for(let i=0;i<10;i++){const x=((-t*speed+i*300)%3000+3000)%3000-800;s+=`<rect x="${x}" y="1450" width="160" height="24" fill="#E8E8EC"/>`;const tx=((-t*speed*0.4+i*260)%2800+2800)%2800-600;s+=`<path d="M${tx},1000 L${tx+60},${760-rnd(i)*120} L${tx+120},1000Z" fill="#3A7A44" ${OL(5)}/>`}return s}
+seq([
+[0,(t)=>{ const k=prog(t,0.1,0.6);
+ return {svg:lot('#CFE3F2')+carHD({x:540,y:1330,s:0.9,...GOLF,shine:0.6}),cam:{s:(1+0.1*(1-prog(t,0,0.2)))*lerp(1,1.08,t/5.7),fx:540,fy:1150},fixed:W_(t)+`<g opacity="${k}" transform="translate(540,560) rotate(-4) scale(${lerp(1.5,1,k)})"><rect x="-330" y="-100" width="660" height="170" rx="30" fill="#FF8A3A" ${OL(10)}/>${txt(0,30,'ВЫ ВЫБРАЛИ Б',{size:70,weight:900,fill:'#16131b'})}</g>`,flash:t<0.1?['#fff',0.6]:null}}],
+[ln(2),(t)=>({svg:lot('#CFE3F2')+carHD({x:820,y:1560,s:0.5,...GOLF})+person({x:340,y:1050,s:1.1,who:'seller2',look:[14,4],turn:0.4,mouth:tk(t),brow:-6,id:'s1'}),cam:{s:lerp(1,1.1,t/5.7),fx:480,fy:1150},fixed:W_(t+ln(2))+priceTag(800,520,'7 200 €','#FF5A4E',6)+(t>1.6?stamp(t,1.6,'«140 000 км, родной»','#E8C14E',1520,58):'')})],
+[ln(3),(t)=>{ if(t<2.8){const hit=t>0.8&&t<1.1;const dx=t<0.8?0:(t-0.8)*500;return {svg:lot('#CFE3F2')+`<g transform="translate(${hit?-30:0},${hit?-12:0}) rotate(${hit?-2:0} 540 1300)">`+carHD({x:400+dx,y:1350,s:0.85,...GOLF,spin:-dx/80})+`</g>`,cam:{s:1.05,fx:540+(hit?20:0),fy:1150},fixed:W_(t+ln(3))+(t>0.85?stamp(t,0.85,'БАХ!','#FF5A4E',440):'')}}
+ const k=prog(t,3.0,4.2);let s=BG('#3A3A40')+`<g transform="translate(540,1000) rotate(-4)"><rect x="-380" y="-300" width="760" height="560" rx="10" fill="#2E5A8C" ${OL(8)}/><rect x="-10" y="-300" width="20" height="560" fill="#1E3A5C"/><rect x="-360" y="-280" width="340" height="520" fill="#F4F1E8" ${OL(5)}/>`+txt(-190,-200,'СЕРВИСНАЯ',{size:30,weight:900,fill:'#16131b'})+txt(-190,-160,'КНИЖКА',{size:30,weight:900,fill:'#16131b'})+`<path d="M20,-280 ${[...Array(14)].map((_,i)=>`L${20+(i%2?18:4)},${-280+i*40}`).join(' ')} L20,240" stroke="#C9C2B0" stroke-width="10" fill="none"/></g>`;
+ return {svg:s,cam:{s:lerp(1.05,1.15,(t-2.8)/2.9),fx:620,fy:1000},fixed:W_(t+ln(3))+(t>3.4?stamp(t,3.4,'ВЫРВАНЫ!','#FF5A4E',420):'')}}],
+[ln(4),(t)=>({svg:vinScreen(t),cam:{s:lerp(1.02,1.1,t/5),fx:540,fy:1000},fixed:W_(t+ln(4)),subY:1680})],
+[ln(5),(t)=>{ if(t<2.2)return {svg:lot('#CFE3F2')+person({x:540,y:1100,s:1.25,who:'seller2',look:[-20,8],turn:-0.3,mouth:tk(t),brow:12,id:'s2'}),cam:{s:lerp(1,1.1,t/2.2),fx:540,fy:1050},fixed:W_(t+ln(5))};
+ const k=prog(t,2.2,2.9);let s=lot('#CFE3F2')+handshake(k).replace(/#6A5A44/g,'#4A5A3A');const st=prog(t,2.6,2.9);
+ return {svg:s,cam:{s:lerp(1,1.08,(t-2.2)/2.1),fx:540,fy:1050},fixed:W_(t+ln(5))+`<g opacity="${st}">${priceTag(540,520,'6 000 €','#5AE07A',-6,lerp(1.6,1,st))}</g>`}}],
+[ln(6),(t)=>{ let s=office()+person({x:330,y:1100,s:1.1,who:'dad',look:[14,4],turn:0.4,mouth:'flat',id:'d1'})+carHD({x:800,y:1560,s:0.45,...GOLF});
+ let f=W_(t+ln(6))+`<g transform="translate(540,400)" opacity="${prog(t,0.4,0.7)}"><rect x="-300" y="-110" width="600" height="230" rx="24" fill="#F4F1E8" ${OL(8)}/>${txt(0,-40,'Мехатроник DSG',{size:40,weight:800,fill:'#16131b'})}${txt(0,60,'1 800 €',{size:90,weight:900,fill:'#FF5A4E'})}</g>`;
+ if(t>3.4)f+=`<g transform="translate(540,1480) rotate(-4)" opacity="${prog(t,3.4,3.7)}"><rect x="-340" y="-70" width="680" height="120" rx="20" fill="#5AE07A" ${OL(8)}/>${txt(0,15,'СНАЧАЛА — ДЕШЁВОЕ',{size:52,weight:900,fill:'#16131b'})}</g>`;
+ return {svg:s,cam:{s:lerp(1,1.08,t/8),fx:480,fy:1100},fixed:f}}],
+[ln(7),(t)=>{ let s=garage()+person({x:380,y:1100,s:1.15,who:'welder',look:[12,6],turn:0.3,mouth:tk(t),brow:-4,id:'m1'});
+ s+=`<g transform="translate(800,1350)"><path d="M-120,-60 L120,-60 L100,120 L-100,120Z" fill="#9AA3B5" ${OL(7)}/><ellipse cx="0" cy="-60" rx="120" ry="24" fill="#1A120A" ${OL(5)}/></g>`;
+ for(let i=0;i<3;i++){const k=(t*0.8+i/3)%1;s+=`<path d="M${770+i*30},${1180-k*120} q20,-30 0,-60" stroke="#C9C2B0" stroke-width="7" fill="none" opacity="${(1-k)*0.6}"/>`}
+ return {svg:s,cam:{s:lerp(1,1.08,t/6),fx:540,fy:1150},fixed:W_(t+ln(7))+(t>0.8&&t<2.4?stamp(t,0.8,'КАК КОФЕ ☕','#C9A870',460,74):'')+(t>2.4?priceTag(540,480,'140 €','#FF5A4E',-5):'')}}],
+[ln(8),(t)=>{ const g=Math.min(6,1+Math.floor(t*1.4));let s=road(t,1300)+carHD({x:540,y:1330,s:0.9,...GOLF,spin:-t*14});
+ return {svg:s,cam:{s:1.05,fx:540,fy:1150},fixed:W_(t+ln(8))+`<g transform="translate(860,380)"><rect x="-130" y="-90" width="260" height="160" rx="20" fill="#16131b" opacity=".85"/>${txt(0,40,String(g),{size:110,weight:900,fill:'#5AE07A',family:'JetBrains Mono'})}</g>`+(t>3?stamp(t,3,'ЩЁЛК-ЩЁЛК ✓','#5AE07A',700,74):'')}}],
+[ln(9),(t)=>{ if(t<3.4){let s=BG('#2A2E3A')+phoneBig(540,950,1.35,`${txt(-150,-200,'Пробег:',{size:40,weight:800,anchor:'start'})}${txt(-150,-100,'290 000 км',{size:62,weight:900,fill:'#5AE07A',anchor:'start'})}${txt(-150,-30,'(честно)',{size:32,weight:700,fill:'#9AA3B5',anchor:'start'})}`,-3);return {svg:s,cam:{s:1.03,fx:540,fy:960},fixed:W_(t+ln(9))+stamp(t,0.6,'ЧЕСТНО ✓','#5AE07A',420),subY:1680}}
+ let s=garage()+overlay('#000',0.25)+`<g transform="translate(540,1050) scale(1.0)">`+rimHD(0,0,330,{spin:t*0.5,calip:'#2E5A8C'},HD.golfr)+`</g>`;
+ return {svg:s,cam:{s:1.05,fx:540,fy:1050},fixed:W_(t+ln(9))+(t>4.4?priceTag(540,500,'220 €','#FF5A4E',-5):stamp(t,3.6,'ТОРМОЗА ПО КРУГУ','#E8C14E',500,60))}}],
+[ln(10),(t)=>{ if(t<3.6)return {svg:track(t)+carHD({x:lerp(300,540,t/3.6),y:1450,s:0.95,...GOLF,shine:1,spin:-t*6}),cam:{s:lerp(1.1,1,t/3.6),fx:540,fy:1250},fixed:W_(t+ln(10))+(t<0.15?`<rect width="1080" height="1920" fill="#fff" opacity=".8"/>`:'')};
+ const scr=`<g transform="translate(0,-130)"><rect x="-160" y="-170" width="320" height="220" rx="16" fill="#9ED0F0"/><g transform="translate(0,40) scale(.24)">${carHD({x:0,y:0,...GOLF,shine:1})}</g></g>${txt(-150,130,'VW Golf R32 · DSG',{size:30,weight:800,anchor:'start'})}${txt(-150,210,'8 400 €',{size:62,weight:900,fill:'#E8C14E',anchor:'start'})}${txt(-150,270,'честный пробег 290 т.км',{size:24,fill:'#7FE0A0',anchor:'start'})}`;
+ return {svg:BG('#2A2E3A')+phoneBig(540,900,1.45,scr,-3),cam:{s:lerp(1,1.06,(t-3.6)/3.5),fx:540,fy:900},fixed:W_(t+ln(10)),subY:1640}}],
+[ln(11),(t)=>({svg:track(t)+carHD({x:830,y:1600,s:0.45,...GOLF,shine:1})+person({x:380,y:1100,s:1.1,who:'buyer2',look:[16,4],turn:0.4,mouth:tk(t,t<4.4),brow:-8,id:'b1'}),cam:{s:lerp(1,1.08,t/4.9),fx:480,fy:1150},fixed:W_(t+ln(11))+(t>3.2?priceTag(540,520,'8 200 €','#E8C14E',-4):'')})],
+[ln(12),(t)=>{ const k=prog(t,0.2,0.8);let s=track(t)+handshake(k).replace(/#6A5A44/g,'#8C2A2A');
+ return {svg:s,cam:{s:lerp(1,1.08,t/4.3),fx:540,fy:1050},fixed:W_(t+ln(12))+`<g opacity="${prog(t,0.6,0.9)}">${priceTag(540,520,'8 200 €','#5AE07A',-6)}</g>`+(t>1.6?stamp(t,1.6,'ЧЕСТНОСТЬ > СКРУТКА','#E8C14E',1500,56):'')}}],
+[ln(13),(t)=>{ let s=garage()+person({x:540,y:1200,s:1.25,who:'hero',look:[0,6],mouth:'smile',id:'h3'})+bills(540,1600,1.25,36,1.3);
+ const st=prog(t,0.2,0.5);
+ return {svg:s,cam:{s:lerp(1,1.08,t/5.4),fx:540,fy:1200},fixed:W_(t+ln(13))+`<g opacity="${st}" transform="translate(540,560) rotate(-5) scale(${lerp(1.6,1,st)})"><rect x="-340" y="-90" width="680" height="160" rx="24" fill="#5AE07A" ${OL(10)}/>${txt(0,30,'+1 840 € ПРИБЫЛЬ',{size:62,weight:900,fill:'#16131b'})}</g>`}}],
+[ln(14),(t)=>choice(t,'A',ln(14))],
+[ln(15),(t)=>choice(t,'B',ln(15))],
+[ln(16),(t)=>choice(t,'AB',ln(16))]
+]);
+function card(x,y,letter,title,price,pros,cons,col,op,sc){
+ let s=`<g transform="translate(${x},${y}) scale(${sc})" opacity="${op}"><rect x="-500" y="-60" width="1000" height="${120+(pros.length+cons.length)*68}" rx="30" fill="#16131b" opacity=".88" ${OL(6)}/>`;
+ s+=`<circle cx="-420" cy="0" r="56" fill="${col}" ${OL(6)}/>`+txt(-420,26,letter,{size:72,weight:900,fill:'#16131b'});
+ s+=txt(-340,22,title,{size:50,weight:900,anchor:'start'})+txt(470,22,price,{size:52,weight:900,fill:'#E8C14E',anchor:'end'});
+ pros.forEach((p,i)=>s+=txt(-440,110+i*68,'✓ '+p,{size:44,weight:800,fill:'#5AE07A',anchor:'start'}));
+ cons.forEach((p,i)=>s+=txt(-440,110+(pros.length+i)*68,'✗ '+p,{size:44,weight:800,fill:'#FF6A5A',anchor:'start'}));
+ return s+`</g>`;
+}
+const CA=['A','Ауди RS6 · универсал','11 000 €',['500 сил, мечта','продаётся дорого'],['горит чек двигателя','на ремонт всего 945 €'],'#4FA3FF'];
+const CB=['Б','Ленд Крузер 100','9 000 €',['вечный, уходит за день','2 945 € на ремонт'],['после потопа, ил в салоне','электрика сходит с ума'],'#FF8A3A'];
+const CARA={model:'rs6',col:'#3A3E46'},CARB={model:'lc100',col:'#D8D4C8'};
+function choice(t,mode,t0){
+ const G=t+t0;let s=lot('#CFE3F2');
+ if(mode==='A'){s+=carHD({x:540,y:960,s:0.78,...CARA,shine:0.6});if(t>6)s+=errIcon(540,520,0.6,Math.sin(t*10)>0,'ENGINE');
+  return {svg:s,cam:{s:lerp(1,1.06,t/11),fx:540,fy:960},fixed:W_(G)+card(540,1300,...CA.slice(0,5),CA[5],prog(t,0.3,0.7),1),noSubs:true}}
+ if(mode==='B'){s+=carHD({x:540,y:960,s:0.78,...CARB,flood:prog(t,5,6.5),dirt:0.2});if(t>6.5){for(let i=0;i<3;i++){const k=(t*2+i/3)%1;s+=`<path d="M${420+i*90},${600+k*20} l20,-40 l-14,0 l20,-40" stroke="#E8C14E" stroke-width="8" fill="none" opacity="${Math.sin(t*20+i)>0?1:0}"/>`}s+=txt(540,480,'ПОТОП 🌊',{size:64,weight:900,fill:'#4FA3FF',stroke:'#000',sw:10})}
+  return {svg:s,cam:{s:lerp(1,1.06,t/10),fx:540,fy:960},fixed:W_(G)+card(540,1300,...CB.slice(0,5),CB[5],prog(t,0.3,0.7),1),noSubs:true}}
+ s+=carHD({x:285,y:900,s:0.4,...CARA})+carHD({x:800,y:900,s:0.4,...CARB});
+ s+=txt(290,640,'А',{size:120,weight:900,fill:'#4FA3FF',stroke:'#000',sw:12})+txt(790,640,'Б',{size:120,weight:900,fill:'#FF8A3A',stroke:'#000',sw:12});
+ const pulse=1+0.04*Math.sin(t*6);
+ let f=W_(G)+`<g transform="translate(540,1160) scale(${pulse})"><rect x="-470" y="-90" width="940" height="160" rx="30" fill="#E8C14E" ${OL(10)}/>${txt(0,22,'А или Б? ПИШИ В КОММЕНТЫ',{size:54,weight:900,fill:'#16131b'})}</g>`;
+ f+=`<g transform="translate(540,1420)">${txt(0,0,'Что выберет большинство —',{size:46,weight:800,stroke:'#000',sw:8})}${txt(0,70,'берём в серии 10',{size:46,weight:800,fill:'#E8C14E',stroke:'#000',sw:8})}</g>`;
+ f+=`<g transform="translate(940,1650)"><path d="M-70,-50 Q-70,-90 -30,-90 L50,-90 Q90,-90 90,-50 L90,10 Q90,50 50,50 L-10,50 L-50,90 L-40,50 Q-70,50 -70,10Z" fill="#fff" ${OL(7)}/>${[0,1,2].map(i=>`<circle cx="${-25+i*30}" cy="-20" r="9" fill="#16131b"/>`).join('')}</g>`;
+ f+=`<g opacity="${prog(t,0.2,0.6)}">${txt(540,1820,'ПЕРЕКУП С НУЛЯ · серия 9',{size:36,weight:800,fill:'#9AA3B5'})}</g>`;
+ return {svg:s,cam:{s:1,fx:540,fy:960},fixed:f,noSubs:true};
+}
+// ---------- СУБТИТРЫ ----------
+function subsSVG(t,hideV,Y=1300){
+ const cur=SUBS.filter(x=>t>=x.s&&t<x.e&&x.v!==hideV);if(!cur.length)return '';
+ const sb=cur[cur.length-1];const k=prog(t,sb.s,sb.s+0.12);
+ const lines=wrap(sb.text,20);const blue=sb.v==='M';
+ let s=`<g transform="translate(510,${Y}) scale(${lerp(0.86,1,k)}) translate(-510,${-Y})" opacity="${k}">`;
+ lines.forEach((l,i)=>{const y=Y+i*84-(lines.length-1)*42;
+  const parts=l.split(' ');let inner='';parts.forEach((w,j)=>{const caps=/[А-ЯЁ]{2,}/.test(w.replace(/[^А-ЯЁа-яё]/g,''))&&w.replace(/[^А-ЯЁа-яё]/g,'')===w.replace(/[^А-ЯЁа-яё]/g,'').toUpperCase();
+   const col=caps?'#F2C14E':(blue?'#A9D4FF':'#FFFFFF');inner+=`<tspan fill="${col}">${esc(w)}${j<parts.length-1?' ':''}</tspan>`});
+  s+=`<text x="510" y="${y}" font-family="Inter" font-weight="900" font-size="68" text-anchor="middle" stroke="#000" stroke-width="16" paint-order="stroke" stroke-linejoin="round">${inner}</text>`});
+ return s+`</g>`;
+}
+
+const DEFS=`<defs>
+<radialGradient id="gBlue"><stop offset="0" stop-color="#9CCBFF" stop-opacity=".6"/><stop offset="1" stop-color="#9CCBFF" stop-opacity="0"/></radialGradient>
+<radialGradient id="gWarm"><stop offset="0" stop-color="#FFE08A" stop-opacity=".75"/><stop offset="1" stop-color="#FFB84A" stop-opacity="0"/></radialGradient>
+<linearGradient id="gWarmLin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD36B" stop-opacity=".8"/><stop offset="1" stop-color="#FFD36B" stop-opacity="0"/></linearGradient>
+<linearGradient id="gBlueLin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFDcff" stop-opacity=".7"/><stop offset="1" stop-color="#BFDCFF" stop-opacity="0"/></linearGradient>
+<linearGradient id="gScreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2C5A9C"/><stop offset="1" stop-color="#0F2347"/></linearGradient>
+<radialGradient id="gTeal"><stop offset="0" stop-color="#4FE3CF" stop-opacity=".55"/><stop offset="1" stop-color="#4FE3CF" stop-opacity="0"/></radialGradient>
+<radialGradient id="gWhite"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".5"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+<radialGradient id="gVig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".7"/></radialGradient>
+<filter id="red"><feColorMatrix type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/></filter>
+<filter id="cyan"><feColorMatrix type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter>
+</defs>`;
+
+window.TOTAL=103.27;
+window.draw=function(t){
+ FRAME=Math.round(t*FPS);
+ const sc=scenes.find(x=>t>=x.a&&t<x.b)||scenes[scenes.length-1];
+ const r=sc.fn(t-sc.a);const c=r.cam||{s:1,fx:540,fy:960,r:0};
+ let svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${DEFS}`;
+ svg+=`<g transform="translate(540,960) rotate(${c.r||0}) scale(${c.s}) translate(${-c.fx},${-c.fy})">${r.svg}</g>`;
+ if(r.grain)svg+=`<filter id="gr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="${FRAME%8}"/><feColorMatrix type="saturate" values="0"/></filter><rect width="${W}" height="${H}" filter="url(#gr)" opacity=".13" style="mix-blend-mode:overlay"/>`;
+ if(r.fixed)svg+=r.fixed;
+ svg+=`<rect width="${W}" height="${H}" fill="url(#gVig)" opacity="${r.sepia?1:0.7}"/>`;
+ if(r.flash)svg+=`<rect width="${W}" height="${H}" fill="${r.flash[0]}" opacity="${r.flash[1]}"/>`;
+ // переходы
+ if(window.TRANS)svg+=window.TRANS(t);
+ if(!r.noSubs)svg+=subsSVG(t,r.hideV,r.subY||1300);
+ svg+=`</svg>`;
+ document.getElementById('root').innerHTML=svg;
+};
+</script></body></html>
