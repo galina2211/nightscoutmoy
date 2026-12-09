@@ -52,6 +52,21 @@ PAL = {
         suit=(0.93, 0.95, 0.97), suit_sh=(0.76, 0.80, 0.86),
         glove=(0.30, 0.55, 0.85), mask=(0.70, 0.85, 0.95), shoes=(0.85, 0.88, 0.92),
     ),
+    # ---- science series (sci01+) ----
+    "PROF": dict(  # ведущий-рассказчик научных роликов (LOCK для всей серии)
+        skin=(0.95, 0.79, 0.66), skin_sh=(0.84, 0.64, 0.52),
+        hair=(0.24, 0.16, 0.11), hair_hl=(0.42, 0.30, 0.20), grey=(0.72, 0.72, 0.74),
+        beard=(0.30, 0.21, 0.15), eye=(0.30, 0.52, 0.42),
+        coat=(0.97, 0.98, 0.99), coat_sh=(0.80, 0.84, 0.90),
+        shirt=(0.12, 0.18, 0.32), frame=(0.12, 0.12, 0.14),
+        pants=(0.20, 0.22, 0.30), shoes=(0.30, 0.18, 0.10),
+    ),
+    "MAX": dict(  # Макс, любопытный студент
+        skin=(0.92, 0.72, 0.58), skin_sh=(0.80, 0.58, 0.46),
+        hair=(0.12, 0.14, 0.30), eye=(0.35, 0.58, 0.25),
+        hood=(0.99, 0.78, 0.15), hood_sh=(0.86, 0.62, 0.08),
+        pants=(0.20, 0.22, 0.28), shoes=(0.92, 0.25, 0.25),
+    ),
 }
 
 
@@ -521,7 +536,90 @@ def head_cop(p, P, pose):
             p.line(2.5, col=(0.45, 0.6, 0.75))
 
 
-HEADS = {"MARK": head_mark, "ARTEM": head_artem, "EVA": head_eva, "VICTOR": head_victor, "COP": head_cop}
+def head_prof(p, P, pose):
+    c = p.c
+    _ears(p, P, x=60)
+    face = [(-58, -45), (-58, 15), (-50, 52), (-30, 76), (0, 84), (30, 76), (50, 52), (58, 15), (58, -45), (45, -80), (0, -92), (-45, -80)]
+    smooth(c, face)
+    p.shape(P["skin"])
+    if not p.sil:
+        smooth(c, [(30, -20), (56, -10), (54, 40), (42, 62), (24, 74), (44, 30)])
+        p.fill(P["skin_sh"], 0.45)
+        # neat short beard (LOCK)
+        c.save()
+        smooth(c, face)
+        c.clip()
+        smooth(c, [(-62, 0), (-50, 36), (-30, 44), (-14, 38), (0, 42), (14, 38), (30, 44), (50, 36), (62, 0), (62, 110), (-62, 110)])
+        p.fill(P["beard"], 0.62)
+        c.restore()
+    if p.sil:
+        smooth(c, face)
+        p.shape(P["skin"])
+    _eyes(p, P, pose, spacing=26, rx=14, ry=11)
+    _brows(p, P, pose, P["hair"], y=-26, spacing=26, w=17, thick=8)
+    # rectangular glasses (LOCK)
+    if not p.sil:
+        for s in (-1, 1):
+            rx0 = s * 26 - 22
+            c.rectangle(rx0, -15, 44, 30)
+            p.line(4.5, col=P["frame"])
+        c.move_to(-4, -6)
+        c.line_to(4, -6)
+        p.line(4, col=P["frame"])
+        for s in (-1, 1):
+            c.move_to(s * 48, -8)
+            c.line_to(s * 60, -12)
+            p.line(4, col=P["frame"])
+    _nose(p, P, y=28)
+    # moustache line of the beard + mouth
+    if not p.sil:
+        smooth(c, [(-24, 44), (0, 38), (24, 44), (14, 48), (0, 45), (-14, 48)])
+        p.fill(P["beard"])
+    _mouth(p, P, pose, y=56, w=32)
+    # styled hair with side part, grey temples (LOCK)
+    hair = [(-62, -6), (-66, -54), (-52, -94), (-20, -116), (24, -130), (60, -112), (72, -64), (64, -6), (58, -44), (46, -66), (22, -78), (-6, -66), (-34, -60), (-54, -42)]
+    smooth(c, hair)
+    p.shape(P["hair"])
+    if not p.sil:
+        smooth(c, [(-14, -110), (22, -124), (52, -108), (24, -100), (0, -96)])
+        p.fill(P["hair_hl"])
+        c.move_to(-22, -66)
+        c.curve_to(-30, -86, -24, -100, -10, -108)
+        p.line(3, col=(0.12, 0.08, 0.06))
+
+
+def head_max(p, P, pose):
+    c = p.c
+    _ears(p, P, x=60)
+    face = [(-58, -45), (-59, 15), (-50, 52), (-28, 78), (0, 86), (28, 78), (50, 52), (59, 15), (58, -45), (44, -80), (0, -92), (-44, -80)]
+    smooth(c, face)
+    p.shape(P["skin"])
+    if not p.sil:
+        smooth(c, [(30, -20), (56, -10), (54, 40), (40, 62), (22, 74), (42, 30)])
+        p.fill(P["skin_sh"], 0.5)
+        for (fx, fy) in [(-38, 28), (-30, 34), (-44, 36), (38, 28), (30, 34), (44, 36)]:  # freckles (LOCK)
+            c.arc(fx, fy, 2.6, 0, 6.3)
+            p.fill((0.62, 0.38, 0.25))
+    _eyes(p, P, pose, spacing=26, rx=16, ry=13)
+    _brows(p, P, pose, P["hair"], spacing=26, thick=8)
+    _nose(p, P, y=26)
+    _mouth(p, P, pose, y=54, w=34)
+    # spiky hair (LOCK)
+    hair = [(-62, -20), (-74, -60), (-58, -78), (-70, -112), (-34, -100), (-30, -134), (0, -108), (16, -140), (30, -104),
+            (66, -118), (58, -80), (76, -58), (62, -20), (50, -52), (10, -62), (-30, -56), (-52, -48)]
+    c.move_to(*hair[0])
+    for pt in hair[1:]:
+        c.line_to(*pt)
+    c.close_path()
+    p.shape(P["hair"])
+    if not p.sil:
+        c.move_to(-20, -90)
+        c.line_to(10, -110)
+        p.line(5, col=(0.30, 0.35, 0.60))
+
+
+HEADS = {"MARK": head_mark, "ARTEM": head_artem, "EVA": head_eva, "VICTOR": head_victor, "COP": head_cop,
+         "PROF": head_prof, "MAX": head_max}
 
 
 # ---------------------------------------------------------------- BODIES
@@ -532,6 +630,8 @@ BODY = {
     "EVA": dict(sw=88, ww=66, L1=150, L2=145, aw=36, lw=38, coat_len=-230, coat_flare=112),
     "VICTOR": dict(sw=100, ww=86, L1=160, L2=150, aw=42, lw=46, coat_len=None, coat_flare=0),
     "COP": dict(sw=110, ww=100, L1=160, L2=150, aw=50, lw=54, coat_len=None, coat_flare=0),
+    "PROF": dict(sw=106, ww=94, L1=165, L2=155, aw=48, lw=48, coat_len=-200, coat_flare=124),
+    "MAX": dict(sw=98, ww=84, L1=158, L2=148, aw=44, lw=46, coat_len=None, coat_flare=0),
 }
 
 
@@ -544,6 +644,10 @@ def _cols(who, P):
         return dict(sleeve=P["coat"], torso=P["coat"], torso_sh=P["coat_sh"], pants=P["pants"], shoes=P["shoes"], hand=P["skin"])
     if who == "VICTOR":
         return dict(sleeve=P["shirt"], torso=P["shirt"], torso_sh=P["shirt_sh"], pants=P["pants"], shoes=P["shoes"], hand=P["skin"])
+    if who == "PROF":
+        return dict(sleeve=P["coat"], torso=P["coat"], torso_sh=P["coat_sh"], pants=P["pants"], shoes=P["shoes"], hand=P["skin"])
+    if who == "MAX":
+        return dict(sleeve=P["hood"], torso=P["hood"], torso_sh=P["hood_sh"], pants=P["pants"], shoes=P["shoes"], hand=P["skin"])
     return dict(sleeve=P["suit"], torso=P["suit"], torso_sh=P["suit_sh"], pants=P["suit"], shoes=P["shoes"], hand=P["glove"])
 
 
@@ -816,6 +920,23 @@ def _torso(p, who, P, B, col, pose=None):
             for (bx, by, r) in ([(-24, -600, 40), (-4, -570, 28), (-50, -560, 18), (10, -620, 16)] if (pose is None or pose.blood) else []):
                 c.arc(bx, by, r, 0, 6.3)
                 p.fill(P["blood"], 0.95)
+        if who == "MAX" and not p.sil:
+            smooth(c, [(-60, -520), (60, -520), (74, -420), (-74, -420)])
+            p.line(5)
+            for s in (-1, 1):
+                c.move_to(s * 16, -740)
+                c.line_to(s * 20, -640)
+                p.line(4, col=(0.9, 0.9, 0.9))
+            # atom logo on the hoodie (LOCK)
+            for a in (0, 60, 120):
+                c.save()
+                c.translate(0, -600)
+                c.rotate(math.radians(a))
+                p.ellipse(0, 0, 38, 13)
+                p.line(3.5, col=(0.20, 0.35, 0.75))
+                c.restore()
+            c.arc(0, -600, 6, 0, 6.3)
+            p.fill((0.20, 0.35, 0.75))
         if who == "COP" and not p.sil:
             c.move_to(0, -760)
             c.line_to(0, bottom)
@@ -851,6 +972,26 @@ def _collar(p, who, P, B, col):
         for s in (-1, 1):
             smooth(c, [(s * 4, -760), (s * 40, -775), (s * 36, -735), (s * 8, -730)])
             p.shape(P["shirt"], lw=5)
+    elif who == "PROF":
+        # navy turtleneck under an open lab coat (LOCK)
+        smooth(c, [(-34, -796), (34, -796), (40, -740), (20, -620), (-20, -620), (-40, -740)])
+        p.shape(P["shirt"], lw=5)
+        if not p.sil:
+            for yy in (-780, -768):
+                c.move_to(-30, yy)
+                c.line_to(30, yy)
+                p.line(2.5, col=(0.22, 0.30, 0.48))
+        for s in (-1, 1):
+            smooth(c, [(s * 30, -780), (s * 64, -784), (s * 72, -730), (s * 34, -610), (s * 24, -700)])
+            p.shape(col["torso"])
+        c.rectangle(-78, -690, 10, 50)
+        p.shape((0.2, 0.35, 0.8), lw=3)
+        # badge
+        c.rectangle(44, -660, 46, 30)
+        p.shape((0.35, 0.75, 0.95), lw=3)
+    elif who == "MAX":
+        smooth(c, [(-64, -790), (-30, -745), (0, -736), (30, -745), (64, -790), (80, -760), (40, -720), (0, -710), (-40, -720), (-80, -760)])
+        p.shape(P["hood_sh"])
     elif who == "COP":
         pass
 
