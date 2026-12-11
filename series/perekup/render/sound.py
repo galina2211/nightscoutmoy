@@ -451,6 +451,28 @@ if EPN==13:
     ding(LS(11)+1.0,0.4);cash(LS(11)+3.6,0.4)
     hit(LS(12)+0.2,0.5);cash(LS(12)+0.3,0.5);ding(LS(12)+1.8,0.4);ding(LS(12)+2.0,0.35)
     whoosh(LS(13)-0.2);whoosh(LS(14)-0.2);whoosh(LS(15)-0.2)
+if EPN==14:
+    hit(0.02,0.7);ding(0.05,0.35);beat(0.0,LS(2),100,(49,49,55,41.2))
+    n=T(4);tt=np.arange(n)/SR;add(fx,0.0,np.sin(2*np.pi*(220+tt*40)*tt)*0.5*np.minimum(1,tt/0.3),0.08)
+    hit(3.6,0.4);ding(3.7,0.3)
+    ding(LS(2)+0.1,0.3);cash(LS(2)+1.4,0.4);whoosh(LS(2)+3.8);hit(LS(2)+3.9,0.5)
+    beat(LS(3),LS(5),112,(55,55,65.4,49))
+    for a in (0.2,4.6):swish(LS(3)+a,0.5,0.2);hit(LS(3)+a+0.4,0.4)
+    buzz(LS(3)+1.0,0.3);cash(LS(3)+2.4,0.3);buzz(LS(3)+5.8,0.3);ding(LS(3)+7.4,0.35)
+    for a in (0.1,3.5):swish(LS(4)+a,0.5,0.2);hit(LS(4)+a+0.4,0.4)
+    ding(LS(4)+1.3,0.4);ding(LS(4)+4.3,0.3)
+    n=T(2.5);tt=np.arange(n)/SR;add(fx,LS(4)+5.6,np.sin(2*np.pi*(300+tt*200)*tt)*np.minimum(1,tt/0.5),0.1)
+    ding(LS(5)+0.4,0.3);swish(LS(5)+1.8,0.6,0.25);hit(LS(5)+2.2,0.8);for_=[ding(LS(5)+2.3+k*0.2,0.35) for k in range(4)];cash(LS(5)+3.6,0.4)
+    beat(LS(6),LS(7),118,(55,65.4,73.4,49));cash(LS(6)+1.0,0.4);cash(LS(6)+3.0,0.4);ding(LS(6)+3.6,0.3)
+    for k in range(4):
+        for j in range(3):add(fx,LS(7)+0.1+k*0.45+j*0.09,np.sin(2*np.pi*(1300 if j%2 else 1050)*np.arange(T(0.07))/SR)*0.6,0.09)
+    hit(LS(7),0.6)
+    for k in range(12):add(fx,LS(8)+k*0.5,np.sin(2*np.pi*(700 if k%2 else 950)*np.arange(T(0.45))/SR)*0.5,0.08)
+    hit(LS(8)+1.2,0.4);hit(LS(8)+3.8,0.7);buzz(LS(8)+3.85,0.4)
+    hit(LS(9)+0.2,0.6);buzz(LS(9)+0.25,0.3);heartbeat(LS(9),LS(10),80,0.3)
+    beat(LS(10),END+3,118,(55,65.4,73.4,49));ding(LS(10)+0.2,0.2);cash(LS(10)+2.6,0.5)
+    hit(LS(11)+0.2,0.5);cash(LS(11)+0.3,0.5);ding(LS(11)+2.6,0.4);ding(LS(11)+2.8,0.35)
+    whoosh(LS(12)-0.2);whoosh(LS(13)-0.2);whoosh(LS(14)-0.2)
 endphrase(END+0.3)
 
 # ========== СВЕДЕНИЕ ==========
