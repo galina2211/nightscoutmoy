@@ -3,7 +3,7 @@ const START=18765;
 const EV=[[ln(2)+1.4,-15000],[ln(3)+2.4,300],[ln(6)+1.0,3500],[ln(6)+3.0,4200],[ln(10)+0.2,-250],[ln(10)+2.6,13500]];
 function money(G){let v=START,d=null;for(const [t,dv] of EV){if(G>=t){const k=clamp((G-t)/0.6);v+=dv*(G>=t+0.6?1:k);if(G<t+1.4)d=[(dv>0?'+':'−')+Math.abs(dv).toLocaleString('ru-RU')+' €',clamp((G-t)/1.4)]}}return wallet(v,d)}
 const W_=(G,extra='')=>money(G)+extra;
-const FI={model:'golfr',col:'#B8B040',badge:'PUNTO'},MI={model:'mini',col:'#B82828'},AU={model:'w124',col:'#3A3E46',badge:'A4'},SL={model:'sl',col:'#9A1E24'};
+const FI={model:'golfr',col:'#B8B040',badge:'PUNTO'},MI={model:'mini',col:'#B82828'},AU={model:'a4',col:'#B8BEC8'},SL={model:'sl',col:'#9A1E24'};
 const stamp=(t,a,text,col='#FF5A4E',y=500,sz=90)=>{const k=prog(t,a,a+0.3);return `<g opacity="${k}" transform="translate(540,${y}) rotate(-5) scale(${lerp(1.5,1,k)})">${txt(0,0,text,{size:sz,weight:900,fill:col,stroke:'#000',sw:12})}</g>`};
 const panel=(y,text,bg,fg='#16131b',sz=72,rot=-4)=>`<g transform="translate(540,${y}) rotate(${rot})"><rect x="-450" y="-100" width="900" height="170" rx="30" fill="${bg}" ${OL(10)}/>${txt(0,25,text,{size:sz,weight:900,fill:fg})}</g>`;
 const callCard=(y,name,sub,col)=>`<g transform="translate(540,${y})"><rect x="-400" y="-90" width="800" height="180" rx="40" fill="#16131b" opacity=".92" ${OL(7)}/><circle cx="-300" cy="0" r="56" fill="${col}" ${OL(5)}/><text x="-300" y="22" font-size="60" text-anchor="middle">📞</text>${txt(-210,-10,name,{size:52,weight:900,anchor:'start'})}${txt(-210,56,sub,{size:36,weight:700,anchor:'start',fill:'#FF8A7A'})}</g>`;
@@ -28,7 +28,7 @@ seq([
  return {svg:s,cam:{s:1.02,fx:540,fy:1150},fixed:f}}],
 [ln(4),(t)=>{ let s=lot('#CFE3F2'),f=W_(t+ln(4));
  if(t<3.4){s+=reveal(t,0.1,MI);if(t>1.2)s+=`<g opacity="${prog(t,1.2,1.5)}">${cat(560,1640,0.9,t)}</g>`;f+=txt(540,330,'№3',{size:110,weight:900,fill:'#E8C14E',stroke:'#000',sw:12});if(t>1.3)f+=stamp(t,1.3,'ЖИВОЙ КОТ 🐈','#E8C14E',560,90)}
- else if(t<5.6){s+=reveal(t,3.5,AU);f+=txt(540,330,'№4',{size:110,weight:900,fill:'#E8C14E',stroke:'#000',sw:12});if(t>4.3)f+=stamp(t,4.3,'ВРОДЕ ЦЕЛАЯ ✓','#5AE07A',560,80)}
+ else if(t<5.6){s+=reveal(t,3.5,AU);f+=txt(540,330,'№4',{size:110,weight:900,fill:'#E8C14E',stroke:'#000',sw:12});if(t>4.3)f+=stamp(t,4.3,'АУДИ A4 · ВРОДЕ ЦЕЛАЯ ✓','#5AE07A',560,62)}
  else{s=lot('#2A3048')+rays(540,1300,t,prog(t,5.6,6.2))+tarp(540,1360,0.9,1);f+=txt(540,330,'№5',{size:110,weight:900,fill:'#E8C14E',stroke:'#000',sw:12})+stamp(t,6.4,'САМАЯ ПЫЛЬНАЯ…','#F4F1E8',560,76)}
  return {svg:s,cam:{s:1.02,fx:540,fy:1150},fixed:f}}],
 [ln(5),(t)=>{ let f=W_(t+ln(5));
@@ -45,10 +45,10 @@ seq([
 [ln(8),(t)=>{ let s=yard()+carHD({x:780,y:1560,s:0.48,...AU})+person({x:320,y:1060,s:1.05,who:'police',look:[14,4],turn:0.4,mouth:tk(t),brow:10,id:'c1'});
  if(t>3.8)s+=`<g transform="translate(780,1400)"><text font-size="130" text-anchor="middle">🔒</text></g>`;
  const fl=Math.floor(t*6)%2;let f=W_(t+ln(8))+`<rect width="1080" height="1920" fill="${fl?'#FF3030':'#3060FF'}" opacity=".12"/>`;
- if(t>1.2)f+=stamp(t,1.2,'В ЗАЛОГЕ У БАНКА 🏦','#FF5A4E',480,62);if(t>3.8)f+=stamp(t,3.8,'ИЗЫМАЕМ 🚔','#E8C14E',700,96);
+ f+=`<g transform="translate(780,1180)">${txt(0,0,'АУДИ №4',{size:56,weight:900,fill:'#F4F1E8',stroke:'#000',sw:9})}</g>`;if(t>1.2)f+=stamp(t,1.2,'АУДИ — В ЗАЛОГЕ 🏦','#FF5A4E',480,66);if(t>3.8)f+=stamp(t,3.8,'АУДИ ИЗЫМАЮТ 🚔','#E8C14E',700,80);
  return {svg:s,cam:{s:lerp(1,1.07,t/6.2),fx:500,fy:1150},fixed:f}}],
 [ln(9),(t)=>{ let s=office()+person({x:540,y:1150,s:1.15,who:'hero',look:[0,8],mouth:'sad',brow:16,id:'h2'});
- return {svg:s,cam:{s:lerp(1,1.07,t/4.1),fx:540,fy:1150},fixed:W_(t+ln(9))+stamp(t,0.2,'−3 000 € 💸','#FF5A4E',480,100)+(t>1.8?stamp(t,1.8,'СУД… КОГДА-НИБУДЬ ⏳','#F4F1E8',700,58):'')}}],
+ return {svg:s,cam:{s:lerp(1,1.07,t/4.1),fx:540,fy:1150},fixed:W_(t+ln(9))+stamp(t,0.2,'АУДИ: −3 000 € 💸','#FF5A4E',480,80)+(t>1.8?stamp(t,1.8,'СУД… КОГДА-НИБУДЬ ⏳','#F4F1E8',700,58):'')}}],
 [ln(10),(t)=>{ let s=mountains()+carHD({x:760,y:1580,s:0.5,...SL,shine:1})+rich({x:310,y:1060,s:1.05,look:[14,4],turn:0.4,mouth:tk(t),brow:-4,id:'r1'});
  let f=W_(t+ln(10));if(t<2.4)f+=stamp(t,0.2,'мойка + АКБ −250 €','#F4F1E8',480,50);else f+=priceTag(540,480,'13 500 €','#5AE07A',-5);
  return {svg:s,cam:{s:lerp(1,1.07,t/4.3),fx:500,fy:1150},fixed:f}}],
