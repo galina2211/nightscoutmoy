@@ -4,10 +4,10 @@ BASE="/home/user/nightscoutmoy/series/perekup"
 def dur(p): return float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",p]))
 C="highpass=f=70,acompressor=threshold=-18dB:ratio=3"
 def pitch(r):return f"asetrate={int(44100*r)},aresample=44100,atempo={1/r:.4f}"
-AF={"SELLER":pitch(0.92)+","+C,"BUYER":C,"SELLER2":pitch(0.94)+","+C,"BUYER2":C,"MECH":pitch(0.96)+","+C,"MOMBUY":C,"TUNER":C,"GIRLBUY":C,"GRANNY":pitch(0.9)+","+C,"N":C,"MOM":"highpass=f=90,acompressor=threshold=-18dB:ratio=3","OLD":pitch(0.9)+","+C,
+AF={"MIKH":pitch(0.9)+","+C,"RENTER":C,"GOSHA":pitch(0.93)+","+C,"LADY":C,"SELLER":pitch(0.92)+","+C,"BUYER":C,"SELLER2":pitch(0.94)+","+C,"BUYER2":C,"MECH":pitch(0.96)+","+C,"MOMBUY":C,"TUNER":C,"GIRLBUY":C,"GRANNY":pitch(0.9)+","+C,"N":C,"MOM":"highpass=f=90,acompressor=threshold=-18dB:ratio=3","OLD":pitch(0.9)+","+C,
  "LI":pitch(0.95)+","+C,"HR":pitch(1.05)+","+C,"MAN":pitch(0.86)+","+C+",volume=1.1","PAK":pitch(0.93)+","+C}
 PHONE="highpass=f=300,lowpass=f=3400,acompressor=threshold=-20dB:ratio=4,volume=1.2"
-NAMES={"SELLER":"prodavets","BUYER":"pokupatel","SELLER2":"prodavets","BUYER2":"pokupatel","MECH":"mekhanik","MOMBUY":"pokupatelnitsa","TUNER":"tyuner","GIRLBUY":"pokupatelnitsa","GRANNY":"babushka","N":"rasskazchik","MOM":"mama","OLD":"starushka","LI":"broker_li","HR":"he_rin","MAN":"politseyskiy","PAK":"gospodin_pak"}
+NAMES={"MIKH":"mikhalych","RENTER":"arendator_danya","GOSHA":"gosha","LADY":"pokupatelnitsa","SELLER":"prodavets","BUYER":"pokupatel","SELLER2":"prodavets","BUYER2":"pokupatel","MECH":"mekhanik","MOMBUY":"pokupatelnitsa","TUNER":"tyuner","GIRLBUY":"pokupatelnitsa","GRANNY":"babushka","N":"rasskazchik","MOM":"mama","OLD":"starushka","LI":"broker_li","HR":"he_rin","MAN":"politseyskiy","PAK":"gospodin_pak"}
 for ep,segs in [(k,v) for k,v in EP.items() if len(sys.argv)<2 or str(k) in sys.argv[1:]]:
   C_=f"/tmp/claude-0/s/409969616839/scratchpad/pk/ep{ep}";DST=f"{BASE}/ozvuchka_seriya_{ep}";os.makedirs(DST,exist_ok=True)
   files=[];starts=[];t=0.0
@@ -15,6 +15,7 @@ for ep,segs in [(k,v) for k,v in EP.items() if len(sys.argv)<2 or str(k) in sys.
     nm=NAMES[v]+("_ohrannik" if v=="MAN" and ep==5 else "")
     out=f"{DST}/{i:02d}_{nm}.wav"
     af=PHONE if (v=="MOM" and ep==6) else AF[v]
+    if ep>=12: af+=",atempo=1.08"
     subprocess.run(["ffmpeg","-y","-v","error","-i",f"{C_}/{i:02d}_{v}.mp3","-af",af,"-ar","44100","-ac","1",out],check=True)
     d=dur(out);starts.append((round(t,3),round(d,3),txt,v));files.append(out)
     gap=0.5 if i==len(segs)-1 else 0.35

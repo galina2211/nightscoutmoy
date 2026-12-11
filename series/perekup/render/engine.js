@@ -179,3 +179,33 @@ function wireClose(t,fixed){let s=BG('#3A2E24')+`<rect x="-500" y="700" width="2
 
 function jar(x,y,s,fill=1){return `<g transform="translate(${x},${y}) scale(${s})"><rect x="-90" y="-130" width="180" height="250" rx="30" fill="#CFE6E0" opacity=".85" ${OL(6)}/><rect x="-70" y="${110-200*fill}" width="140" height="${200*fill}" rx="16" fill="#7FBF8A"/>${[...Array(Math.round(5*fill))].map((_,i)=>`<rect x="-55" y="${90-i*38}" width="110" height="26" rx="4" fill="#5A9A6A" stroke="#3A6A4A" stroke-width="3"/>`).join('')}<rect x="-80" y="-160" width="160" height="40" rx="8" fill="#C9A23A" ${OL(5)}/><path d="M-60,-90 L60,-90" stroke="#fff" stroke-width="8" opacity=".5"/></g>`}
 function fuelGauge(x,y,s,v){const a=-150+v*120;return `<g transform="translate(${x},${y}) scale(${s})"><circle r="200" fill="#16131b" ${OL(8)}/><path d="M-150,40 A170,170 0 0 1 150,40" fill="none" stroke="#5A606C" stroke-width="16"/><path d="M-150,40 A170,170 0 0 1 -120,-20" fill="none" stroke="#FF5A4E" stroke-width="16"/>${txt(-150,110,'E',{size:52,weight:900,fill:'#FF5A4E'})}${txt(150,110,'F',{size:52,weight:900})}<g transform="rotate(${a+90})"><path d="M-8,0 L0,-170 L8,0Z" fill="#FF8A3A"/></g><circle r="22" fill="#9AA3B5" ${OL(4)}/><text x="0" y="-60" font-size="40" text-anchor="middle">⛽</text></g>`}
+// ---------- серия 12+: новые персонажи ----------
+Object.assign(P,{
+ mikh:{hair:'#C9C9CF',coat:'#9A3A2E',coatD:'#7A2A22',inner:'#E8D8C0',style:'none',age:2},
+ courier:{hair:'#5A3A22',coat:'#F2C230',coatD:'#C89A20',inner:'#2A2A30',style:'boy'},
+ gosha:{hair:'#2A2A2A',coat:'#1E3A8A',coatD:'#162C6A',inner:'#F4F1E8',style:'none'},
+ lady:{hair:'#B8452E',coat:'#E8D2B0',coatD:'#C8B290',inner:'#16131b',style:'perm',lips:'#C62850'}
+});
+const _wrap=(o,inner)=>`<g transform="translate(${o.x},${o.y}) scale(${o.s||1})">${inner}</g>`;
+function mikh(o){const T=(o.turn||0)*30;let s=person({...o,who:'mikh'});
+ s+=_wrap(o,`<path d="M-200,780 L-170,430 Q0,400 170,430 L200,780Z" fill="#2E4A6E" ${OL()}/><path d="M-150,440 L-110,260 M150,440 L110,260" stroke="#2E4A6E" stroke-width="34"/><path d="M-150,440 L-110,260 M150,440 L110,260" stroke="${K}" stroke-width="5" opacity=".5"/><circle cx="-140" cy="450" r="14" fill="#C9CED6" ${OL(4)}/><circle cx="140" cy="450" r="14" fill="#C9CED6" ${OL(4)}/><rect x="-70" y="520" width="140" height="110" rx="10" fill="#26405E" ${OL(5)}/><rect x="-40" y="470" width="14" height="80" fill="#E8C14E" ${OL(3)} transform="rotate(-8 -33 510)"/><path d="M20,480 L40,560 M8,488 L32,480" stroke="#9AA3B5" stroke-width="12" stroke-linecap="round"/>
+ <ellipse cx="-152" cy="-50" rx="34" ry="62" fill="#C9C9CF" ${OL(5)}/><ellipse cx="152" cy="-50" rx="34" ry="62" fill="#C9C9CF" ${OL(5)}/><path d="M-70,-168 Q0,-190 70,-168 M-40,-176 Q10,-196 50,-172" stroke="#C9C9CF" stroke-width="7" fill="none"/><ellipse cx="-50" cy="-128" rx="36" ry="14" fill="#fff" opacity=".45"/>
+ <path d="M-100,-20 Q-70,-34 -40,-24 M40,-24 Q70,-34 100,-20 M-60,150 Q0,170 60,150" stroke="#B08868" stroke-width="5" fill="none" stroke-linecap="round"/>
+ <g transform="translate(${T},0)"><path d="M-86,96 Q-40,58 0,84 Q40,58 86,96 Q60,128 0,104 Q-60,128 -86,96Z" fill="#D8D8DE" ${OL(5)}/></g><rect x="150" y="-60" width="16" height="110" rx="4" fill="#E8C14E" ${OL(3)} transform="rotate(20 158 -5)"/>`);
+ return s}
+function courier(o){let s=_wrap(o,`<rect x="-310" y="150" width="620" height="430" rx="26" fill="#2EA84A" ${OL()}/><rect x="-310" y="210" width="620" height="24" fill="#1E7A34"/>`)+person({...o,who:'courier'});
+ s+=_wrap(o,`<path d="M-335,560 L335,560 M-340,640 L340,640" stroke="#E4E8EE" stroke-width="20"/><path d="M-335,560 L335,560 M-340,640 L340,640" stroke="#9AA3B5" stroke-width="4" stroke-dasharray="2 18"/>
+ <path d="M-162,-70 C-170,-238 170,-238 162,-70Z" fill="#16131b" ${OL()}/><path d="M-150,-110 L-270,-92 L-262,-60 L-150,-72Z" fill="#16131b" ${OL(5)}/><circle cx="0" cy="-150" r="14" fill="#F2C230"/>`);return s}
+function gosha(o){const T=(o.turn||0)*30;let s=person({...o,who:'gosha'});
+ s+=_wrap(o,`<path d="M-152,-40 C-170,-250 170,-250 152,-40 C120,-150 -120,-150 -152,-40Z" fill="#3A3A3A" opacity=".55"/>
+ ${[-1,1].map(sx=>`<path d="M${sx*165},262 C${sx*275},320 ${sx*325},450 ${sx*335},780 M${sx*190},258 C${sx*300},318 ${sx*350},450 ${sx*362},780" stroke="#F4F1E8" stroke-width="11" fill="none"/>`).join('')}
+ <path d="M0,340 L0,780" stroke="#C9CED6" stroke-width="8"/><path d="M-80,252 Q0,350 80,252" stroke="#E8C14E" stroke-width="12" fill="none"/><path d="M-80,252 Q0,350 80,252" stroke="#9A7A1A" stroke-width="3" fill="none" stroke-dasharray="6 6"/><circle cx="0" cy="318" r="24" fill="#E8C14E" ${OL(4)}/>
+ <g transform="translate(${T},0)"><path d="M-96,-48 L-24,-40 M24,-40 L96,-48" stroke="#16131b" stroke-width="14" stroke-linecap="round"/></g>`);return s}
+function lady(o){let s=person({...o,who:'lady'});s+=_wrap(o,`<circle cx="-156" cy="66" r="14" fill="#E8C14E" ${OL(3)}/><circle cx="156" cy="66" r="14" fill="#E8C14E" ${OL(3)}/><path d="M-140,250 Q0,330 140,250 L150,300 Q0,380 -150,300Z" fill="#C62850" ${OL(5)}/>`);return s}
+function ditch(t){let s=BG('#BFD8EA');
+ for(let i=0;i<6;i++){const x=60+i*190;s+=`<rect x="${x-8}" y="560" width="16" height="320" fill="#F4F1E8" ${OL(4)}/><path d="M${x-4},620 l10,0 M${x-6},700 l12,0 M${x-4},790 l9,0" stroke="#16131b" stroke-width="5"/><ellipse cx="${x}" cy="560" rx="80" ry="110" fill="#6AA84A" ${OL(5)}/>`}
+ s+=`<rect x="-500" y="860" width="2100" height="40" fill="#7AB85A"/><rect x="-500" y="900" width="2100" height="170" fill="#5A5E68" ${OL(5)}/><path d="M-500,985 L1600,985" stroke="#F4F1E8" stroke-width="10" stroke-dasharray="70 50"/>`;
+ s+=`<path d="M-500,1070 L1600,1070 L1600,1250 Q540,1700 -500,1250Z" fill="#5E9A44" ${OL(5)}/><path d="M-500,1250 Q540,1700 1600,1250 L1600,2600 L-500,2600Z" fill="#4E8A38"/>`;
+ for(let i=0;i<30;i++)s+=`<path d="M${rnd(i)*1080},${1120+rnd(i+4)*600} l-8,-26 M${rnd(i)*1080+10},${1120+rnd(i+4)*600} l6,-30" stroke="#3A6A2A" stroke-width="5"/>`;
+ s+=`<g transform="translate(900,820)"><rect x="-6" y="0" width="12" height="90" fill="#9AA3B5"/><path d="M0,-70 L60,30 L-60,30Z" fill="#F4F1E8" stroke="#C62828" stroke-width="12"/>${txt(0,18,'!',{size:56,weight:900,fill:'#16131b'})}</g>`;
+ return s}

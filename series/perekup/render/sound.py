@@ -407,6 +407,28 @@ if EPN==11:
     beat(LS(11),END+3,118,(55,65.4,73.4,49));ding(LS(11)+1.0,0.4);cash(LS(11)+2.6,0.5)
     hit(LS(12)+0.3,0.5);cash(LS(12)+0.3,0.4);ding(LS(12)+2.0,0.4)
     whoosh(LS(13)-0.2);whoosh(LS(14)-0.2);whoosh(LS(15)-0.2)
+if EPN==12:
+    hit(0.02,0.6);buzz(0.1,0.3);beat(0.0,LS(2),100,(49,49,55,41.2))
+    for k in range(6):
+        for j in range(2):add(fx,2.6+k*0.5+j*0.12,np.sin(2*np.pi*(440 if j else 480)*np.arange(T(0.1))/SR)*0.6,0.07)
+    ding(LS(2)+0.1,0.3);cash(LS(2)+1.6,0.4);hit(LS(2)+3.4,0.3)
+    beat(LS(3),LS(9),104,(55,55,65.4,49))
+    for a in (0.9,2.4,3.5):swish(LS(3)+a,0.3,0.12)
+    ding(LS(4)+1.6,0.25);cash(LS(4)+4.6,0.3)
+    cash(LS(5)+1.4,0.3);ding(LS(5)+3.2,0.3)
+    whoosh(LS(6)+0.3);hit(LS(6)+1.8,0.3);buzz(LS(6)+3.6,0.25);cash(LS(6)+5.6,0.3)
+    for a in (0.0,0.9,1.8):
+        n=T(0.6);tt=np.arange(n)/SR;add(fx,LS(7)+a,lowpass(bandnoise(0.6,30,500),300)*(0.6+0.4*np.sin(2*np.pi*14*tt))*np.minimum(1,(0.6-tt)/0.2),0.4)
+    hit(LS(7)+2.0,0.5);ding(LS(7)+2.1,0.4)
+    ding(LS(8)+0.8,0.3);cash(LS(8)+2.8,0.5)
+    ding(LS(9)+0.2,0.3)
+    for k in range(5):
+        for j in range(3):add(fx,LS(9)+1.9+k*0.6+j*0.09,np.sin(2*np.pi*(1300 if j%2 else 1050)*np.arange(T(0.07))/SR)*0.6,0.09)
+    hit(LS(10),0.7);heartbeat(LS(10),LS(12),80,0.35);buzz(LS(10)+3.6,0.3);hit(LS(10)+5.0,0.5)
+    hit(LS(11)+1.4,0.4);ding(LS(11)+5.6,0.2)
+    hit(LS(12)+0.3,0.4);hit(LS(12)+4.4,0.7);buzz(LS(12)+4.5,0.4)
+    beat(LS(13),END+3,112,(55,65.4,73.4,49))
+    whoosh(LS(13)-0.2);whoosh(LS(14)-0.2);whoosh(LS(15)-0.2)
 endphrase(END+0.3)
 
 # ========== СВЕДЕНИЕ ==========

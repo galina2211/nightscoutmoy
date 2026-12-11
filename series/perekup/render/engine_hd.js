@@ -4,6 +4,14 @@
 let _hd=0;
 const shade=(hex,f)=>{const n=parseInt(hex.slice(1),16);let r=n>>16,g=(n>>8)&255,b=n&255;const m=v=>Math.max(0,Math.min(255,Math.round(f<0?v*(1+f):v+(255-v)*f)));return '#'+[m(r),m(g),m(b)].map(v=>v.toString(16).padStart(2,'0')).join('')};
 const HD={
+ w124:{wb:[-330,335],r:84,clr:42,calip:'#4A4E56',rim:'five',rimCol:'#C9CED6',clad:[-118],
+  body:'M560,-70 L566,-122 L561,-190 L542,-206 L330,-216 L205,-230 C155,-292 115,-332 84,-346 L-212,-350 C-262,-332 -302,-292 -340,-234 L-540,-224 L-561,-206 L-566,-132 L-556,-70 L-520,-55 L520,-55 Z',
+  dlo:'M194,-234 C148,-292 110,-328 80,-340 L-207,-342 C-252,-324 -290,-286 -330,-238 Z',
+  glass:['M178,-238 C138,-290 104,-322 76,-332 L-40,-333 L-40,-240 Z','M-60,-240 L-60,-333 L-200,-334 C-240,-318 -278,-284 -314,-242 Z'],
+  doors:'M202,-232 L206,-60 M-50,-238 L-52,-58 M-322,-234 L-324,-120 C-322,-90 -302,-70 -282,-60',
+  handles:[[122,-206],[-160,-206]],mirror:'M184,-240 L232,-246 C248,-240 248,-222 230,-218 L190,-220 Z',
+  head:'M563,-190 L512,-192 L514,-150 L565,-150 Z',tail:'M-563,-202 L-516,-204 L-516,-150 L-565,-148 Z',intake:'M566,-146 L544,-146 L544,-128 L566,-128 Z',
+  blinker:[536,-140],belt:-218,exhaust:[-538,-58],badgePos:[-470,-176],badge:'E300',drip:-226},
  cayenne:{wb:[-345,370],r:100,clr:55,rails:[-330,40,-436],calip:'#D8322C',rim:'twin',rimCol:'#C9CED6',
   body:'M598,-95 C612,-130 612,-172 598,-198 L585,-226 C520,-250 380,-262 250,-276 C200,-330 140,-395 80,-415 C0,-428 -230,-425 -370,-408 C-460,-394 -535,-352 -572,-300 L-590,-252 C-601,-200 -606,-150 -600,-102 L-585,-62 L585,-60 Z',
   dlo:'M232,-290 C175,-342 122,-392 84,-404 C0,-414 -230,-412 -366,-396 C-440,-384 -500,-350 -532,-312 L-528,-300 C-300,-300 0,-296 232,-290 Z',
@@ -85,7 +93,7 @@ function carHD(o){
  const m=HD[o.model||'cayenne'],col=o.col||'#C9CED6',sc=o.s||1,id='hd'+(_hd++),low=o.low||0,R=m.r;
  const dk=shade(col,-0.35),lt=shade(col,0.45);
  let s=`<g transform="translate(${o.x},${o.y}) scale(${o.flip?-sc:sc},${sc})">`;
- s+=`<defs><clipPath id="${id}c"><path d="${m.body}"/></clipPath><linearGradient id="${id}g" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#5A7A9A"/><stop offset=".5" stop-color="#2A3A50"/><stop offset="1" stop-color="#1A2230"/></linearGradient></defs>`;
+ s+=`<defs><clipPath id="${id}c"><path d="${m.body}"/></clipPath><linearGradient id="${id}v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></linearGradient><linearGradient id="${id}g" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#5A7A9A"/><stop offset=".5" stop-color="#2A3A50"/><stop offset="1" stop-color="#1A2230"/></linearGradient></defs>`;
  if(o.puddle)s+=`<ellipse cx="${m.wb[1]-120}" cy="8" rx="${150*o.puddle}" ry="${24*o.puddle}" fill="#4ADB7A" opacity=".7" ${OL(3)}/><ellipse cx="${m.wb[1]-150}" cy="4" rx="${50*o.puddle}" ry="6" fill="#B8FFD0" opacity=".7"/>`;
  s+=`<ellipse cx="0" cy="6" rx="640" ry="34" fill="#000" opacity=".28"/>`;
  // арки (за кузовом) и колёса
@@ -94,6 +102,7 @@ function carHD(o){
  if(m.spare)s+=`<rect x="${m.spare[0]-20}" y="${m.spare[1]-95}" width="60" height="190" rx="14" fill="${dk}" ${OL(6)}/>`;
  s+=`<path d="${m.body}" fill="${col}" ${OL(8)}/>`;
  s+=`<g clip-path="url(#${id}c)">`;
+ s+=`<rect x="-700" y="-420" width="1400" height="420" fill="url(#${id}v)"/><path d="M-700,-68 L700,-68" stroke="#000" stroke-width="6" opacity=".25"/>`;
  s+=`<rect x="-700" y="-170" width="1400" height="180" fill="#000" opacity=".16"/><rect x="-700" y="-520" width="1400" height="${520+m.belt-20}" fill="#fff" opacity=".07"/>`;
  s+=`<path d="M-700,${m.belt+6} L700,${m.belt+6}" stroke="${lt}" stroke-width="10" opacity=".7"/>`;
  if(m.clad)s+=`<rect x="-700" y="${m.clad[0]}" width="1400" height="40" fill="#2A2A30" opacity=".85"/>`;
@@ -122,6 +131,10 @@ function carHD(o){
  s+=`<path d="${m.head}" fill="${fog>0.5?'#D8D0B0':'#EEF6FF'}" ${OL(5)}/>`;if(fog>0)s+=`<path d="${m.head}" fill="#B8A870" opacity="${fog*0.7}"/>`;
  if(o.lights)s+=`<path d="M590,-215 L1300,-320 L1300,-40 Z" fill="#FFF6C8" opacity=".3"/>`;
  s+=`<path d="${m.tail}" fill="#D8322C" ${OL(4)}/>`;
+ if(o.crash){const c=o.crash;s+=`<g clip-path="url(#${id}c)"><path d="M380,-260 L700,-260 L700,0 L380,0Z" fill="#000" opacity="${0.22*c}"/><path d="M400,-235 L440,-205 L405,-180 L450,-150 L415,-120 L460,-92 L425,-64" stroke="${shade(col,-0.6)}" stroke-width="7" fill="none"/><path d="M480,-225 L515,-190 L488,-160 L530,-130 L500,-100" stroke="${shade(col,-0.6)}" stroke-width="6" fill="none"/></g>`;
+  s+=`<path d="${m.head}" fill="#2A2A30" ${OL(5)}/><path d="M${m.wb[1]+40},-210 L${m.wb[1]+220},-262 L${m.wb[1]+236},-246 L${m.wb[1]+60},-196Z" fill="${col}" ${OL(5)}/>`;
+  s+=`<path d="M${m.wb[1]+150},-60 Q${m.wb[1]+230},-20 ${m.wb[1]+260},40" stroke="#1E1E22" stroke-width="22" fill="none" stroke-linecap="round"/>`;
+  const g0=m.glass[0];s+=`<g clip-path="url(#${id}c)"><path d="M120,-300 l-40,-20 M120,-300 l-10,-40 M120,-300 l30,-30 M120,-300 l40,10 M120,-300 l10,40 M120,-300 l-36,24 M90,-318 l-30,6 M150,-330 l14,-20" stroke="#E8F0FA" stroke-width="4" fill="none"/></g>`}
  if(m.intake)s+=`<path d="${m.intake}" fill="#1E1E22" ${OL(3)}/>`;
  if(m.fogl)s+=`<circle cx="${m.fogl[0]}" cy="${m.fogl[1]}" r="12" fill="#EEF6FF" ${OL(3)}/>`;
  if(m.marker)s+=`<rect x="${m.marker[0]-14}" y="${m.marker[1]-5}" width="28" height="10" rx="4" fill="#F0A030"/>`;
