@@ -4,10 +4,10 @@ BASE="/home/user/nightscoutmoy/series/perekup"
 def dur(p): return float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",p]))
 C="highpass=f=70,acompressor=threshold=-18dB:ratio=3"
 def pitch(r):return f"asetrate={int(44100*r)},aresample=44100,atempo={1/r:.4f}"
-AF={"MIKH":pitch(0.9)+","+C,"RENTER":C,"GOSHA":pitch(0.93)+","+C,"LADY":C,"SELLER":pitch(0.92)+","+C,"BUYER":C,"SELLER2":pitch(0.94)+","+C,"BUYER2":C,"MECH":pitch(0.96)+","+C,"MOMBUY":C,"TUNER":C,"GIRLBUY":C,"GRANNY":pitch(0.9)+","+C,"N":C,"MOM":"highpass=f=90,acompressor=threshold=-18dB:ratio=3","OLD":pitch(0.9)+","+C,
+AF={"COLL":pitch(0.88)+","+C,"MIKH":pitch(0.9)+","+C,"RENTER":C,"GOSHA":pitch(0.93)+","+C,"LADY":C,"SELLER":pitch(0.92)+","+C,"BUYER":C,"SELLER2":pitch(0.94)+","+C,"BUYER2":C,"MECH":pitch(0.96)+","+C,"MOMBUY":C,"TUNER":C,"GIRLBUY":C,"GRANNY":pitch(0.9)+","+C,"N":C,"MOM":"highpass=f=90,acompressor=threshold=-18dB:ratio=3","OLD":pitch(0.9)+","+C,
  "LI":pitch(0.95)+","+C,"HR":pitch(1.05)+","+C,"MAN":pitch(0.86)+","+C+",volume=1.1","PAK":pitch(0.93)+","+C}
 PHONE="highpass=f=300,lowpass=f=3400,acompressor=threshold=-20dB:ratio=4,volume=1.2"
-NAMES={"MIKH":"mikhalych","RENTER":"arendator_danya","GOSHA":"gosha","LADY":"pokupatelnitsa","SELLER":"prodavets","BUYER":"pokupatel","SELLER2":"prodavets","BUYER2":"pokupatel","MECH":"mekhanik","MOMBUY":"pokupatelnitsa","TUNER":"tyuner","GIRLBUY":"pokupatelnitsa","GRANNY":"babushka","N":"rasskazchik","MOM":"mama","OLD":"starushka","LI":"broker_li","HR":"he_rin","MAN":"politseyskiy","PAK":"gospodin_pak"}
+NAMES={"COLL":"kollektsioner","MIKH":"mikhalych","RENTER":"arendator_danya","GOSHA":"gosha","LADY":"pokupatelnitsa","SELLER":"prodavets","BUYER":"pokupatel","SELLER2":"prodavets","BUYER2":"pokupatel","MECH":"mekhanik","MOMBUY":"pokupatelnitsa","TUNER":"tyuner","GIRLBUY":"pokupatelnitsa","GRANNY":"babushka","N":"rasskazchik","MOM":"mama","OLD":"starushka","LI":"broker_li","HR":"he_rin","MAN":"politseyskiy","PAK":"gospodin_pak"}
 for ep,segs in [(k,v) for k,v in EP.items() if len(sys.argv)<2 or str(k) in sys.argv[1:]]:
   C_=f"/tmp/claude-0/s/409969616839/scratchpad/pk/ep{ep}";DST=f"{BASE}/ozvuchka_seriya_{ep}";os.makedirs(DST,exist_ok=True)
   files=[];starts=[];t=0.0
