@@ -60,9 +60,9 @@ function card(x,y,letter,title,price,pros,cons,col,op,sc){
  cons.forEach((p,i)=>s+=txt(-440,110+(pros.length+i)*68,'✗ '+p,{size:44,weight:800,fill:'#FF6A5A',anchor:'start'}));
  return s+`</g>`;
 }
-const CA=['A','Порше 911','17 000 €',['мечта, уходит дорого','понты 911/10'],['мотор — «бомба» 💣','на ремонт 1 765 €'],'#4FA3FF'];
+const CA=['A','Порше Бокстер S','13 000 €',['Порше по цене Гольфа','на ремонт 5 765 €'],['мотор — «бомба» (IMS) 💣','кабрио зимой не продать'],'#4FA3FF'];
 const CB=['Б','5 машин вслепую','15 000 €',['может, джекпот 🎰','5 шансов'],['под брезентом — что угодно','металлолом?'],'#FF8A3A'];
-const PO={model:'p911',col:'#E8C14E'};
+const PO={model:'boxster',col:'#C9CED6'};
 function choice(t,mode,t0){
  const G=t+t0;let s=lot('#CFE3F2');
  if(mode==='A'){s+=carHD({x:540,y:960,s:0.8,...PO,shine:1});if(t>4){const k=prog(t,4,4.3);s+=`<g opacity="${k}" transform="translate(${360+Math.sin(t*30)*4},720)"><text font-size="130" text-anchor="middle">💣</text></g>`+`<g opacity="${k}">${txt(700,560,'ТИК-ТАК…',{size:70,weight:900,fill:'#FF5A4E',stroke:'#000',sw:10})}</g>`}
