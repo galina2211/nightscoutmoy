@@ -8,7 +8,9 @@ for ep,segs in [(k,v) for k,v in EP.items() if len(sys.argv)<2 or str(k) in sys.
   for i,(v,t) in enumerate(segs,1):
     p=f"{d}/{i:02d}_{v}.mp3"
     if os.path.exists(p):continue
-    body=json.dumps({"text":t,"model_id":"eleven_multilingual_v2","voice_settings":SET[v]}).encode()
+    vs=dict(SET[v])
+    if ep>=13: vs["stability"]=0.5;body=json.dumps({"text":t,"model_id":"eleven_v3","language_code":"ru","voice_settings":vs}).encode()
+    else: body=json.dumps({"text":t,"model_id":"eleven_multilingual_v2","voice_settings":vs}).encode()
     req=urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{V[v]}?output_format=mp3_44100_128",data=body,headers={"xi-api-key":"proxy-injected","Content-Type":"application/json"})
     data=urllib.request.urlopen(req).read();open(p,"wb").write(data)
   print("ep",ep,"ok")

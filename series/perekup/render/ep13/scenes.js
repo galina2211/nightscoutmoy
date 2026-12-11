@@ -39,7 +39,7 @@ seq([
 [ln(9),(t)=>{ let s=yard()+gosha({x:540,y:1100,s:1.15,look:[0,4],mouth:tk(t),brow:-8,id:'g1',arm:'ear'});
  return {svg:s,cam:{s:lerp(1,1.07,t/4),fx:540,fy:1150},fixed:W_(t+ln(9))+callCard(450,'Гоша','входящий…','#4FA3FF')+(t>2?stamp(t,2,'ЗА СОТКУ?! 🤡','#FF5A4E',720,90):'')}}],
 [ln(10),(t)=>{ if(t<2.6){let s=BG('#1A1A22');for(let i=0;i<4;i++)s+=amgRim(330+(i%2)*420,980+Math.floor(i/2)*330,140,t*30);
-  return {svg:s,cam:{s:1,fx:540,fy:1150},fixed:W_(t+ln(10))+priceTag(540,480,'2 000 €','#5AE07A',-5)+stamp(t,0.5,'ГОША, ОПОЗДАЛ 👋','#E8C14E',720,66)}}
+  return {svg:s,cam:{s:1,fx:540,fy:1150},fixed:W_(t+ln(10))+priceTag(540,480,'2 000 €','#5AE07A',-5)+stamp(t,0.5,'ГОША, ОПОЗДАЛ 👋','#E8C14E',1560,66),subY:1720}}
  return {svg:mountains()+carHD({x:540,y:1400,s:0.85,...WG,shine:1}),cam:{s:lerp(1,1.05,(t-2.6)/3),fx:540,fy:1250},fixed:W_(t+ln(10))+priceTag(540,480,'5 600 €','#5AE07A',-5)}}],
 [ln(11),(t)=>{ let s=mountains()+carHD({x:760,y:1580,s:0.5,...W124,shine:1})+dedcol({x:310,y:1060,s:1.05,look:[14,4],turn:0.4,mouth:tk(t),brow:-4,id:'c1'});
  let f=W_(t+ln(11));if(t>1.0)f+=stamp(t,1.0,'1989 💍','#FF8FB8',480,96);if(t>3.4)f+=priceTag(540,700,'5 200 €','#5AE07A',4);
