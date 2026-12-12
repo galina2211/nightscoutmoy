@@ -128,7 +128,15 @@ const HD={
   tail:'M-490,-272 L-458,-266 L-460,-216 L-503,-212 Z',intake:'M540,-130 L505,-128 L502,-90 L538,-88 Z',
   belt:-258,exhaust:[-505,-60],twin:true,badge:'R32'}
 };
-function rimHD(cx,cy,R,o,m){const sp=o.spin||0,rc=o.rimCol||m.rimCol;let s=`<g transform="translate(${cx},${cy})">`;
+function rimMulti(cx,cy,R,o,m){const sp=o.spin||0;let s=`<g transform="translate(${cx},${cy})">`;
+ s+=`<circle r="${R}" fill="#121216" ${OL(7)}/><circle r="${R*0.9}" fill="none" stroke="#2E2E36" stroke-width="${R*0.04}"/><circle r="${R*0.72}" fill="#B9BEC8" ${OL(3)}/><circle r="${R*0.68}" fill="#15151A"/>`;
+ s+=`<circle r="${R*0.5}" fill="#8A8E98"/><circle r="${R*0.5}" fill="none" stroke="#C9CDD6" stroke-width="2" stroke-dasharray="3 5"/>`;
+ s+=`<path d="M${R*-0.1},${R*-0.5} A${R*0.5},${R*0.5} 0 0 0 ${R*-0.47},${R*-0.2} L${R*-0.36},${R*-0.12} A${R*0.38},${R*0.38} 0 0 1 ${R*-0.08},${R*-0.36} Z" fill="#E0242B" ${OL(3)}/>`;
+ s+=`<g transform="rotate(${sp*57.3})">`;
+ for(let i=0;i<14;i++){const a=i*360/14;s+=`<path d="M${-R*0.035},${-R*0.12} L${-R*0.055},${-R*0.68} L${R*0.055},${-R*0.68} L${R*0.035},${-R*0.12}Z" transform="rotate(${a})" fill="#D8DCE4" stroke="#6B707A" stroke-width="1.5"/><path d="M0,${-R*0.2} L0,${-R*0.66}" transform="rotate(${a})" stroke="#fff" stroke-width="2" opacity=".8"/>`}
+ s+=`</g><circle r="${R*0.7}" fill="none" stroke="#EEF0F4" stroke-width="${R*0.05}"/><circle r="${R*0.7}" fill="none" ${OL(3)}/><circle r="${R*0.15}" fill="#E4E7EC" ${OL(3)}/><circle r="${R*0.06}" fill="#1A1A20"/><path d="M${-R*0.5},${-R*0.5} A${R*0.7},${R*0.7} 0 0 1 ${R*0.1},${-R*0.72}" stroke="#fff" stroke-width="3" fill="none" opacity=".6"/>`;
+ return s+`</g>`}
+function rimHD(cx,cy,R,o,m){if(o.rimStyle==='multi')return rimMulti(cx,cy,R,o,m);const sp=o.spin||0,rc=o.rimCol||m.rimCol;let s=`<g transform="translate(${cx},${cy})">`;
  s+=`<circle r="${R}" fill="#1C1C21" ${OL(7)}/><circle r="${R*0.86}" fill="none" stroke="#33333A" stroke-width="${R*0.05}"/>`;
  s+=`<circle r="${R*0.66}" fill="#24242A"/><circle r="${R*0.5}" fill="#8E929A"/><circle r="${R*0.5}" fill="none" stroke="#6E727A" stroke-width="3" stroke-dasharray="6 5"/>`;
  s+=`<path d="M${R*-0.18},${R*-0.6} A${R*0.6},${R*0.6} 0 0 0 ${R*-0.52},${R*-0.3} L${R*-0.36},${R*-0.2} A${R*0.42},${R*0.42} 0 0 1 ${R*-0.12},${R*-0.42} Z" fill="${o.calip||m.calip}" ${OL(3)}/>`;
@@ -164,13 +172,15 @@ function carHD(o){
  if(o.flood)s+=`<rect x="-700" y="-205" width="1400" height="210" fill="#6A5232" opacity="${0.35*o.flood}"/><path d="M-700,-205 ${[...Array(28)].map((_,i)=>`L${-700+i*52},${-205+(i%2?6:-4)}`).join(' ')}" stroke="#4A3A22" stroke-width="6" fill="none" opacity="${o.flood}"/>`;
  if(o.dust)s+=`<rect x="-700" y="-420" width="1400" height="420" fill="#B8A890" opacity="${o.dust*0.55}"/>${[...Array(30)].map((_,i)=>`<circle cx="${-600+rnd(i)*1200}" cy="${-380+rnd(i+7)*360}" r="${3+rnd(i+2)*6}" fill="#8A7A60" opacity="${o.dust*0.6}"/>`).join('')}`;
  if(o.dirt)s+=`<path d="M-700,0 L700,0 L700,-80 Q300,-110 0,-70 Q-300,-100 -700,-80Z" fill="#6A5A40" opacity="${o.dirt*0.55}"/>`;
+
+ if(o.gloss){s+=`<g clip-path="url(#${id}c)"><rect x="-700" y="-420" width="1400" height="190" fill="#fff" opacity=".16"/><rect x="-700" y="-190" width="1400" height="190" fill="#000" opacity=".22"/><path d="M-640,-150 Q-100,-205 640,-150" stroke="#fff" stroke-width="7" fill="none" opacity=".55"/><path d="M-560,-215 L600,-240" stroke="#fff" stroke-width="12" opacity=".14" stroke-linecap="round"/><path d="M-300,-420 L-180,-420 L-330,-60 L-450,-60Z M60,-420 L110,-420 L-40,-60 L-90,-60Z" fill="#fff" opacity=".07"/><path d="M-700,-20 L700,-20" stroke="#000" stroke-width="22" opacity=".25"/></g>`}
  s+=`</g>`;
  for(const wx of m.wb)s+=`<path d="M${wx-R-22},${-m.clr+2} A${R+22},${R+22} 0 0 1 ${wx+R+22},${-m.clr+2} Z" fill="#141418"/>`;
  for(const wx of m.wb)s+=`<path d="M${wx-R-24},${-m.clr} A${R+24},${R+24} 0 0 1 ${wx+R+24},${-m.clr}" fill="none" stroke="${m.flare?'#1E1E22':dk}" stroke-width="${m.flare?22:8}"/>`;
  if(m.decal)s+=m.decal;
  // окна
  s+=`<path d="${m.dlo}" fill="#16131b" ${OL(5)}/>`;
- m.glass.forEach(g=>{s+=`<path d="${g}" fill="url(#${id}g)"/>`});
+ m.glass.forEach(g=>{s+=`<path d="${g}" fill="url(#${id}g)"/>`});if(o.gloss)m.glass.forEach(g=>{s+=`<path d="${g}" fill="none" stroke="#D9DDE4" stroke-width="5" stroke-linejoin="round"/>`});
  s+=`<g clip-path="url(#${id}c)" opacity=".28">${[0,1,2].map(i=>`<path d="M${200-i*260},-480 L${260-i*260},-480 L${120-i*260},-250 L${60-i*260},-250Z" fill="#fff"/>`).join('')}</g>`;
  if(o.tint)m.glass.forEach(g=>{s+=`<path d="${g}" fill="#000" opacity="${o.tint}"/>`});
  if(m.rails)s+=`<rect x="${m.rails[0]}" y="${m.rails[2]}" width="${m.rails[1]-m.rails[0]}" height="12" rx="6" fill="#2A2A30" ${OL(4)}/><rect x="${m.rails[0]+20}" y="${m.rails[2]+8}" width="24" height="14" fill="#2A2A30"/><rect x="${m.rails[1]-44}" y="${m.rails[2]+8}" width="24" height="14" fill="#2A2A30"/>`;

@@ -200,3 +200,5 @@ function handShake(x,y,s,k){const m=lerp(70,10,k);return `<g transform="translat
 function tag(x,y,text,col='#FFD23F',rot=-4,sc=1,fg=K,w=380,sz=62){return `<g transform="translate(${x},${y}) rotate(${rot}) scale(${sc})"><rect x="${-w/2}" y="-58" width="${w}" height="104" rx="18" fill="${col}" ${OL(7)}/><circle cx="${-w/2+30}" cy="-6" r="12" fill="${K}" opacity=".5"/>${txt(14,22,text,{size:sz,weight:900,fill:fg})}</g>`}
 function checkMark(x,y,s,k,col='#5AE07A'){return `<g transform="translate(${x},${y}) scale(${s})"><circle r="60" fill="${col}" ${OL(7)} opacity="${k}"/><path d="M-26,2 L-8,22 L28,-20" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="${k}" stroke-dasharray="100" stroke-dashoffset="${100*(1-k)}"/></g>`}
 function crossMark(x,y,s,k){return `<g transform="translate(${x},${y}) scale(${s})" opacity="${k}"><circle r="60" fill="#FF5A4E" ${OL(7)}/><path d="M-24,-24 L24,24 M24,-24 L-24,24" stroke="#fff" stroke-width="14" stroke-linecap="round"/></g>`}
+
+;const _carBase=carHD;carHD=function(o){return _carBase(Object.assign({rimStyle:'multi',gloss:1,outline:1},o))};

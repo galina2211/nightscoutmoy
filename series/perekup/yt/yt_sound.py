@@ -50,37 +50,57 @@ def sparkles(t0,t1,g=.1):
     t=t0
     while t<t1:ding(t,g,2093+rng.integers(0,4)*220);t+=.18+rng.random()*.15
 def thunder(t,g=.4):add(fx,t,bn(1.8,30,300)*np.exp(-np.arange(ix(1.8))/SR*1.8),g)
-# ---- music ----
-def kick(t,g=.5):
-    n=ix(.3);tt=np.arange(n)/SR;add(mus,t,np.sin(2*np.pi*(50+90*np.exp(-tt*25))*tt)*np.exp(-tt*9),g)
-def hat(t,g=.07):add(mus,t,bn(.05,7000,12000)*env(ix(.05),.001,.015),g)
-def snare(t,g=.2):add(mus,t,bn(.15,1500,8000)*env(ix(.15),.001,.05),g)
-def bass(t,f,g=.25,d=.3):
-    n=ix(d);tt=np.arange(n)/SR;add(mus,t,np.tanh(2*np.sin(2*np.pi*f*tt))*np.exp(-tt*5),g)
-def pluck(t,f,g=.12,d=.7):
-    n=ix(d);tt=np.arange(n)/SR;add(mus,t,(np.sin(2*np.pi*f*tt)+.4*np.sin(2*np.pi*f*2*tt)*np.exp(-tt*6))*np.exp(-tt*5),g)
-def pad(t,fs,d,g=.05):
-    n=ix(d);tt=np.arange(n)/SR;s=sum(np.sin(2*np.pi*f*tt)+.3*np.sin(2*np.pi*f*2*tt) for f in fs)
-    add(mus,t,s*np.minimum(1,np.minimum(tt/.6,(d-tt)/.6+1e-9)),g)
-CH={'main':[(('C',261.6,329.6,392),65.4),(('Am',220,261.6,329.6),55),(('F',174.6,220,261.6),43.65),(('G',196,246.9,293.7),49)],
-    'minor':[((' Am',220,261.6,329.6),55),((' F',174.6,220,261.6),43.65),((' C',261.6,329.6,392),65.4),((' G',196,246.9,293.7),49)]}
-def music(t0,t1,mood,bpm=104,g=1.0):
-    b=60/bpm;t=t0;i=0;prog=CH['minor' if mood in('tense','sad') else 'main']
+# ---- music (calm, adaptive) ----
+NOTE=lambda m:440*2**((m-69)/12)
+def felt(t,f,g=.1,d=2.2):
+    n=ix(d);tt=np.arange(n)/SR
+    s=(np.sin(2*np.pi*f*tt)+.25*np.sin(2*np.pi*2*f*tt)*np.exp(-tt*3)+.08*np.sin(2*np.pi*3*f*tt)*np.exp(-tt*5))*np.exp(-tt*1.6)
+    s*=np.minimum(1,tt/.012);add(mus,t,s,g)
+def padS(t,fs,d,g=.05,att=1.6):
+    n=ix(d);tt=np.arange(n)/SR;s=0
+    for f in fs:
+        for det in(0.997,1.0,1.003):s=s+np.sin(2*np.pi*f*det*tt)+.15*np.sin(2*np.pi*2*f*det*tt)
+    add(mus,t,s*np.minimum(1,np.minimum(tt/att,(d-tt)/att+1e-9))/ (len(fs)*3),g*3)
+def sub(t,f,d,g=.1):
+    n=ix(d);tt=np.arange(n)/SR;add(mus,t,np.sin(2*np.pi*f*tt)*np.minimum(1,np.minimum(tt/1.2,(d-tt)/1.2+1e-9)),g)
+def brush(t,g=.025):add(mus,t,bn(.12,4000,10000)*env(ix(.12),.01,.04),g)
+def sk(t,g=.12):
+    n=ix(.35);tt=np.arange(n)/SR;add(mus,t,np.sin(2*np.pi*(45+40*np.exp(-tt*30))*tt)*np.exp(-tt*8),g)
+# chord progressions as midi triads (root first)
+PR={'calm':[(57,[60,64,67]),(53,[57,60,65]),(48,[55,60,64]),(55,[59,62,67])],      # Am-ish/F/C/G lo-fi
+    'sad':[(57,[57,60,64]),(53,[53,57,60]),(50,[53,57,62]),(52,[52,56,59])],
+    'tense':[(45,[57,60,63]),(45,[57,60,63]),(43,[55,58,62]),(44,[56,59,62])],
+    'triumph':[(48,[60,64,67]),(55,[59,62,67]),(57,[60,64,69]),(53,[60,65,69])]}
+def music(t0,t1,mood,bpm=72,g=1.0):
+    b=60/bpm;t=t0;i=0;prog=PR[mood]
     while t<t1-.01:
-        bar=(i//4)%4;ch,root=prog[bar][0],prog[bar][1]
-        if i%4==0:pad(t,ch[1:],min(4*b,t1-t),.04*g)
-        if mood!='sad':
-            if i%4 in(0,2) or (mood=='triumph' and True):kick(t,.45*g)
-            hat(t+b/2,.06*g)
-            if mood=='triumph' and i%4 in(1,3):snare(t,.18*g)
-            if i%2==0:bass(t,root,.22*g)
-            if mood in('main','triumph','lofi'):
-                for k,f in enumerate((ch[1],ch[2],ch[3],ch[2])):pluck(t+k*b/4*(1 if mood!='triumph' else 1),f*2,.06*g)
-            if mood=='tense' and i%2==1:hat(t,.05*g)
+        bar=(i//4)%4;root,ch=prog[bar];fs=[NOTE(m) for m in ch]
+        rem=t1-t
+        if i%4==0:
+            padS(t,fs,min(4*b+.8,rem),.05*g)
+            sub(t,NOTE(root-12),min(4*b+.5,rem),.07*g)
+        if mood=='calm':
+            if i%2==0:felt(t,fs[(i//2)%3]*2,.07*g)
+            if i%4==2:felt(t+b/2,fs[2]*2,.05*g)
+            brush(t+b/2,.02*g)
+        elif mood=='sad':
+            if i%4 in(0,3):felt(t,fs[2]*2 if i%4==0 else fs[1]*2,.06*g,3)
+        elif mood=='tense':
+            if i%2==0:sk(t,.10*g)
+            if i%4==1:felt(t,NOTE(root+12),.04*g,1.2)
+            brush(t+b/2,.015*g)
+        elif mood=='triumph':
+            if i%2==0:sk(t,.12*g)
+            for k in range(4):felt(t+k*b/4,fs[k%3]*2,.055*g,1.5)
+            brush(t+b/2,.03*g);brush(t,.02*g)
         t+=b;i+=1
-SEC=[(0,T['rewind'],'tense',90,.8),(T['rewind'],T['d1']-.2,'main',100,.9),(T['d1']-.2,T['humble'],'main',104,1),(T['humble'],T['boom'],'tense',88,.9),(T['boom'],T['end2'],'tense',92,.9),
- (T['end2'],T['d3'],'sad',70,1),(T['d3'],T['end3'],'main',96,1),(T['end3'],T['total'],'triumph',120,1),(T['total'],T['choice'],'main',100,.8),(T['choice'],T['cta'],'tense',96,.9),(T['cta'],TOTAL,'main',112,1)]
+SEC=[(0,T['rewind'],'tense',70,.9),(T['rewind'],T['d1']-.2,'calm',74,1),(T['d1']-.2,T['humble'],'calm',78,1),(T['humble'],T['boom'],'tense',66,.9),(T['boom'],T['end2'],'tense',70,.9),
+ (T['end2'],T['d3'],'sad',60,1),(T['d3'],T['end3'],'calm',76,1),(T['end3'],T['total'],'triumph',92,1),(T['total'],T['choice'],'calm',74,.9),(T['choice'],T['cta'],'tense',72,.8),(T['cta'],TOTAL,'calm',80,1)]
 for a,b,m,bp,g in SEC:music(a,b,m,bp,g)
+# echo / space on the music bed
+_d=int(.43*SR);_e=mus.copy()
+for k,gg in((1,.4),(2,.22),(3,.1)):_e[k*_d:]+=mus[:-k*_d]*gg
+mus=_e
 # ---- sfx cues ----
 crack(T['hook']+.35);sweep(T['hook']+.4,1.4,900,200,.1);whoosh(T['rewind']-.05,.3,.9);sweep(T['rewind'],1.6,1800,300,.12)
 for tg in('d1','d2','d3'):whoosh(T[tg]+.1,.25);stamp_(T[tg]+.45,.3)
@@ -122,8 +142,8 @@ voice_mp3,out=sys.argv[1],sys.argv[2]
 raw=subprocess.check_output(['ffmpeg','-v','error','-i',voice_mp3,'-f','s16le','-ac','1','-ar',str(SR),'-'])
 voice=np.frombuffer(raw,dtype=np.int16).astype(np.float64)/32768
 v=np.zeros_like(mus);v[:min(len(v),len(voice))]=voice[:len(v)]
-envv=np.convolve(np.abs(v),np.ones(4410)/4410,mode='same');duck=1-.62*np.clip(envv/.05,0,1)
-music_=mus/(np.abs(mus).max()+1e-9)*.30*duck;eff=fx/(np.abs(fx).max()+1e-9)*.5
+envv=np.convolve(np.abs(v),np.ones(4410)/4410,mode='same');duck=1-.7*np.clip(envv/.05,0,1)
+music_=mus/(np.abs(mus).max()+1e-9)*.20*duck;eff=fx/(np.abs(fx).max()+1e-9)*.5
 mix=v*1.0+music_+eff;mix=np.tanh(mix*1.1)/np.tanh(1.1);st=np.stack([mix,mix],1)
 with wave.open(out,'wb') as w:
     w.setnchannels(2);w.setsampwidth(2);w.setframerate(SR);w.writeframes((np.clip(st,-1,1)*32767).astype(np.int16).tobytes())
