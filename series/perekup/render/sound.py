@@ -495,6 +495,27 @@ if EPN==15:
     whoosh(LS(11)+0.8);ding(LS(11)+0.2,0.3)
     hit(LS(12)+0.2,0.5);cash(LS(12)+0.3,0.4);hit(LS(12)+3.0,0.4)
     whoosh(LS(13)-0.2);whoosh(LS(14)-0.2);whoosh(LS(15)-0.2)
+if EPN==16:
+    def sirenfx(t,d=2.0,g=0.12):
+        n=T(d);tt=np.arange(n)/SR;f=900+350*np.sin(2*np.pi*1.6*tt);ph=2*np.pi*np.cumsum(f)/SR
+        add(fx,t,np.sign(np.sin(ph))*0.5*np.minimum(1,np.minimum(tt/0.1,(d-tt)/0.2+1e-9)),g)
+    hit(0.02,0.9);buzz(0.05,0.4);sirenfx(0.3,3.0,0.10)
+    beat(0.0,LS(2),100,(49,49,55,41.2))
+    hit(3.3,0.5);ding(5.7,0.2)
+    ding(LS(2)+0.1,0.3)
+    beat(LS(3),LS(5),98,(55,55,65.4,49));sirenfx(LS(3)+2.6,1.6,0.10);cash(LS(3)+3.0,0.4)
+    click(LS(4)+2.4,0.3);ding(LS(4)+3.2,0.25);ding(LS(4)+4.0,0.25);ding(LS(4)+4.8,0.25);cash(LS(4)+3.0,0.3)
+    sirenfx(LS(5)+0.2,5.0,0.14);whoosh(LS(5)+1.0)
+    beat(LS(6),LS(7),92,(49,49,55,41.2));sirenfx(LS(6)+0.2,2.4,0.08);hit(LS(6)+3.2,0.4)
+    cash(LS(7)+0.8,0.3);click(LS(7)+1.8,0.4);click(LS(7)+2.2,0.4);whoosh(LS(7)+3.0,0.2)
+    for k in range(6):ding(LS(8)+0.3+k*0.9,0.12)
+    beat(LS(9),END+3,112,(55,65.4,73.4,49));ding(LS(9)+2.6,0.3)
+    ding(LS(10)+0.4,0.3);whoosh(LS(10)+1.4)
+    for a in (1.0,2.3,3.6,4.9):ding(LS(11)+a,0.3);click(LS(11)+a-0.1,0.25)
+    cash(LS(11)+6.2,0.3)
+    cash(LS(12)+0.8,0.3);cash(LS(12)+3.0,0.5);sirenfx(LS(12)+4.4,0.9,0.10);ding(LS(12)+3.2,0.4)
+    hit(LS(13)+0.2,0.5);cash(LS(13)+0.3,0.4)
+    whoosh(LS(14)-0.2);whoosh(LS(15)-0.2);whoosh(LS(16)-0.2)
 endphrase(END+0.3)
 
 # ========== СВЕДЕНИЕ ==========
