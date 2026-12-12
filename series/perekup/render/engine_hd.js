@@ -152,6 +152,7 @@ function carHD(o){
  const wy=-R;
  s+=`<g transform="translate(0,${low})">`;
  if(m.spare)s+=`<rect x="${m.spare[0]-20}" y="${m.spare[1]-95}" width="60" height="190" rx="14" fill="${dk}" ${OL(6)}/>`;
+ if(o.outline)s+=`<path d="${m.body}" fill="none" stroke="#F4F4F0" stroke-width="20" stroke-linejoin="round"/>`;
  s+=`<path d="${m.body}" fill="${col}" ${OL(8)}/>`;
  s+=`<g clip-path="url(#${id}c)">`;
  s+=`<rect x="-700" y="-420" width="1400" height="420" fill="url(#${id}v)"/><path d="M-700,-68 L700,-68" stroke="#000" stroke-width="6" opacity=".25"/>`;

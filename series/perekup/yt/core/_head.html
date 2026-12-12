@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;padding:0;background:#000;overflow:hidden}svg{display:block}</style>
+</head><body><div id="root"></div>
+<script src="subs.js"></script>
+<script>
+// Flip from $0 — YouTube 16:9, 1920x1080, per-frame SVG
+const W=1920,H=1080,FPS=24;
+const K='#16131b';
+const OL=(w=7)=>`stroke="${K}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease=t=>{t=clamp(t);return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2};
+const easeOut=t=>{t=clamp(t);return 1-Math.pow(1-t,3)};
+const prog=(t,a,b)=>ease((t-a)/(b-a));
+const rnd=i=>{const x=Math.sin(i*12.9898+78.233)*43758.5453;return x-Math.floor(x)};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+let FRAME=0;
+function txt(x,y,s,{size=40,fill='#fff',weight=800,anchor='middle',family='Inter',stroke=null,sw=0,extra=''}={}){
+ return `<text x="${x}" y="${y}" font-family="${family}" font-weight="${weight}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" ${stroke?`stroke="${stroke}" stroke-width="${sw}" paint-order="stroke" stroke-linejoin="round"`:''} ${extra}>${esc(s)}</text>`}
+function wrap(str,max){const words=str.split(' ');const lines=[];let cur='';
+ for(const w of words){if((cur+' '+w).trim().length>max&&cur){lines.push(cur);cur=w}else cur=(cur+' '+w).trim()}
+ if(cur)lines.push(cur);return lines}
+function subsSVG(t){
+ const cur=SUBS.filter(x=>t>=x.s&&t<x.e);if(!cur.length)return '';
+ const sb=cur[cur.length-1];const k=prog(t,sb.s,sb.s+0.1);
+ const lines=wrap(sb.text,38);const Y=962;
+ let s=`<g opacity="${k}" transform="translate(960,${Y}) scale(${lerp(0.94,1,k)}) translate(-960,${-Y})">`;
+ lines.forEach((l,i)=>{const y=Y+i*66-(lines.length-1)*33;
+  const inner=l.split(' ').map((w,j,a)=>{const bare=w.replace(/[^A-Za-z$0-9]/g,'');const hot=bare.length>1&&(/^\$?[0-9,]+$/.test(bare)||(bare===bare.toUpperCase()&&/[A-Z]{2,}/.test(bare)));
+   return `<tspan fill="${hot?'#FFD23F':'#FFFFFF'}">${esc(w)}${j<a.length-1?' ':''}</tspan>`}).join('');
+  s+=`<text x="960" y="${y}" font-family="Inter" font-weight="900" font-size="54" text-anchor="middle" stroke="#000" stroke-width="12" paint-order="stroke" stroke-linejoin="round">${inner}</text>`});
+ return s+`</g>`}
+const DEFS=`<defs>
+<radialGradient id="gVig" cx=".5" cy=".5" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+<linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6FB6F0"/><stop offset="1" stop-color="#CFE8FA"/></linearGradient>
+<linearGradient id="gDusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B1B4A"/><stop offset=".55" stop-color="#E0566B"/><stop offset="1" stop-color="#FFB45E"/></linearGradient>
+<linearGradient id="gNight" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0C1230"/><stop offset="1" stop-color="#26356A"/></linearGradient>
+<radialGradient id="gSun"><stop offset="0" stop-color="#FFF4B8"/><stop offset=".4" stop-color="#FFC95E" stop-opacity=".8"/><stop offset="1" stop-color="#FF9A4A" stop-opacity="0"/></radialGradient>
+</defs>`;
+window.TOTAL=60;
+window.draw=function(t){
+ FRAME=Math.round(t*FPS);
+ const sc=scenes.find(x=>t>=x.a&&t<x.b)||scenes[scenes.length-1];
+ const r=sc.fn(t-sc.a,t);const c=r.cam||{s:1,fx:960,fy:540,r:0};
+ let svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${DEFS}`;
+ svg+=`<g transform="translate(960,540) rotate(${c.r||0}) scale(${c.s}) translate(${-c.fx},${-c.fy})">${r.svg}</g>`;
+ if(r.fixed)svg+=r.fixed;
+ svg+=`<rect width="${W}" height="${H}" fill="url(#gVig)"/>`;
+ if(r.flash&&t>0.2)svg+=`<rect width="${W}" height="${H}" fill="${r.flash[0]}" opacity="${r.flash[1]}"/>`;
+ if(!r.noSubs)svg+=subsSVG(t);
+ svg+=`</svg>`;
+ document.getElementById('root').innerHTML=svg;
+};
+</script></body></html>
