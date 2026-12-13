@@ -516,6 +516,23 @@ if EPN==16:
     cash(LS(12)+0.8,0.3);cash(LS(12)+3.0,0.5);sirenfx(LS(12)+4.4,0.9,0.10);ding(LS(12)+3.2,0.4)
     hit(LS(13)+0.2,0.5);cash(LS(13)+0.3,0.4)
     whoosh(LS(14)-0.2);whoosh(LS(15)-0.2);whoosh(LS(16)-0.2)
+if EPN==17:
+    def bellfx(t,g=0.2):
+        for k in range(6):add(fx,t+k*0.09,np.sin(2*np.pi*1900*np.arange(T(0.5))/SR)*np.exp(-np.arange(T(0.5))/SR*7),g)
+    hit(0.02,0.9);buzz(0.05,0.4);bellfx(0.5,0.12)
+    beat(0.0,LS(2),100,(49,49,55,41.2));hit(3.3,0.5);ding(5.4,0.2)
+    ding(LS(2)+0.1,0.3)
+    beat(LS(3),LS(5),98,(55,55,65.4,49));bellfx(LS(3)+2.8,0.25);cash(LS(3)+3.0,0.4)
+    for a in (2.2,3.0,3.8,4.6):click(LS(4)+a,0.3);ding(LS(4)+a+0.05,0.2)
+    cash(LS(4)+3.0,0.3)
+    bellfx(LS(5)+2.6,0.3);whoosh(LS(5)+3.0)
+    hit(LS(6)+0.3,0.4);cash(LS(7)+0.8,0.3);ding(LS(7)+1.8,0.25)
+    beat(LS(8),END+3,112,(55,65.4,73.4,49));ding(LS(8)+2.8,0.3)
+    for k in range(5):click(LS(9)+0.5+k*0.9,0.2)
+    cash(LS(10)+0.6,0.4);ding(LS(11)+0.3,0.2)
+    cash(LS(12)+2.4,0.5);ding(LS(12)+2.6,0.4);ding(LS(12)+3.4,0.3)
+    hit(LS(13)+0.2,0.5);cash(LS(13)+0.3,0.4)
+    whoosh(LS(14)-0.2);whoosh(LS(15)-0.2);whoosh(LS(16)-0.2)
 endphrase(END+0.3)
 
 # ========== СВЕДЕНИЕ ==========
