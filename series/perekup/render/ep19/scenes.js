@@ -31,7 +31,7 @@ seq([
  return {svg:s,cam:{s:lerp(1,1.07,t/4.7),fx:500,fy:1150},fixed:f}}],
 [ln(4),(t)=>{ let s=forest()+moose(760,1500,0.9,t)+phoneRing(300,1200,t,'Даня');
  return {svg:s,cam:{s:lerp(1,1.05,t/5),fx:540,fy:1250},fixed:W_(t+ln(4))+stamp(t,0.3,'ЗВОНИТ ДАНЯ 🦌','#E8C14E',480,76)}}],
-[ln(5),(t)=>{ let s=forest()+moose(790,1520,0.8,t)+person({x:300,y:1060,s:1.05,who:'boy',look:[14,4],turn:0.4,mouth:tk(t),brow:10,id:'d1'});
+[ln(5),(t)=>{ let s=forest()+moose(790,1520,0.8,t)+courier({x:300,y:1060,s:1.05,look:[14,4],turn:0.4,mouth:tk(t),brow:10,id:'d1'});
  let f=W_(t+ln(5))+stamp(t,0.3,'ЛОСЬ ВЕРНУЛСЯ! 🫎','#FF5A4E',480,70);if(t>2.6)f+=stamp(t,2.6,'ХОЧЕТ В ДОЛЮ 🤝','#5AE07A',620,64);
  return {svg:s,cam:{s:lerp(1,1.07,t/5),fx:500,fy:1150},fixed:f}}],
 [ln(6),(t)=>{ let s=lot('#CFE3F2')+person({x:380,y:1150,s:1.1,who:'old',look:[14,4],turn:0.3,mouth:'smile',id:'g1'})+phoneRing(800,1150,t,'Бабушка');
