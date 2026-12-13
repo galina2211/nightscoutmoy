@@ -533,6 +533,22 @@ if EPN==17:
     cash(LS(12)+2.4,0.5);ding(LS(12)+2.6,0.4);ding(LS(12)+3.4,0.3)
     hit(LS(13)+0.2,0.5);cash(LS(13)+0.3,0.4)
     whoosh(LS(14)-0.2);whoosh(LS(15)-0.2);whoosh(LS(16)-0.2)
+if EPN==18:
+    def knock(t,n=4,g=0.35):
+        for k in range(n):add(fx,t+k*0.28,np.sin(2*np.pi*140*np.arange(T(0.15))/SR)*np.exp(-np.arange(T(0.15))/SR*25),g)
+    hit(0.02,0.9);buzz(0.05,0.4);knock(0.4,5)
+    beat(0.0,LS(2),92,(49,49,55,41.2));hit(3.3,0.5);knock(3.6,6,0.3)
+    ding(LS(2)+0.1,0.3);hit(LS(2)+2.8,0.4)
+    beat(LS(3),LS(5),90,(55,55,65.4,49));cash(LS(3)+3.0,0.4);ding(LS(3)+3.8,0.2)
+    for a in (2.2,3.2,4.2):click(LS(4)+a,0.3);ding(LS(4)+a+0.05,0.2)
+    cash(LS(4)+3.0,0.3)
+    hit(LS(5)+2.8,0.3);buzz(LS(6)+0.3,0.3);whoosh(LS(7)+0.6,0.25);cash(LS(7)+1.0,0.3)
+    beat(LS(8),END+3,112,(55,65.4,73.4,49));ding(LS(8)+2.4,0.3)
+    for k in range(6):hit(LS(9)+0.4+k*0.7,0.25,60)
+    cash(LS(10)+0.6,0.5);ding(LS(10)+0.8,0.3)
+    knock(LS(11)+0.0,3,0.3);ding(LS(11)+3.0,0.3)
+    hit(LS(12)+0.2,0.5);cash(LS(12)+0.3,0.3)
+    whoosh(LS(13)-0.2);whoosh(LS(14)-0.2);whoosh(LS(15)-0.2)
 endphrase(END+0.3)
 
 # ========== СВЕДЕНИЕ ==========
