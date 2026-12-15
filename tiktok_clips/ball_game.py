@@ -145,7 +145,7 @@ class Game:
             ctx.arc(s.p[0], s.p[1], s.ball_r, 0, 2 * math.pi); ctx.fill()
         # HUD
         ctx.select_font_face("Inter Display", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-        txt = f"SCORE {s.score}"
+        txt = f"СЧЁТ {s.score}"
         ctx.set_font_size(54 + 10 * s.flash)
         ext = ctx.text_extents(txt)
         ctx.move_to(W / 2 - ext.width / 2 - ext.x_bearing, 78)
@@ -153,7 +153,7 @@ class Game:
         ctx.set_source_rgb(0, 0, 0); ctx.set_line_width(8); ctx.stroke_preserve()
         ctx.set_source_rgb(1, 1, 1); ctx.fill()
         ctx.set_font_size(30)
-        sub = f"RINGS LEFT {len(s.rings)}" if s.rings else "NEW ROUND!"
+        sub = f"ОСТАЛОСЬ КОЛЕЦ {len(s.rings)}" if s.rings else "НОВЫЙ РАУНД!"
         ext = ctx.text_extents(sub)
         ctx.move_to(W / 2 - ext.width / 2 - ext.x_bearing, H - 36)
         ctx.set_source_rgba(1, 1, 1, 0.7); ctx.show_text(sub); ctx.new_path()
