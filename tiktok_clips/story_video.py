@@ -68,7 +68,7 @@ def draw_text(ctx, pages, t, label):
             ctx.set_source_rgba(1, 1, 1, a)
         ctx.show_text(wd['t']); ctx.new_path()
 
-def render(words, audio_path, start, dur, out, label="", fps=60, seed=None, rings=12, game_volume=0.3):
+def render(words, audio_path, start, dur, out, label="", fps=60, seed=None, rings=12, game_volume=0.0):
     tmp = tempfile.mkdtemp()
     surf = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H)
     ctx = cairo.Context(surf)
@@ -92,8 +92,9 @@ def render(words, audio_path, start, dur, out, label="", fps=60, seed=None, ring
     ff.stdin.close(); ff.wait()
     gw = os.path.join(tmp, 'g.wav')
     ball_game.synth_audio(game.events, dur, gw)
+    mix = (f'[1:a]loudnorm=I=-14:TP=-1.5[va];[2:a]volume={game_volume}[ga];[va][ga]amix=inputs=2:duration=first:normalize=0[a]'
+           if game_volume > 0 else '[1:a]loudnorm=I=-14:TP=-1.5[a]')
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', vid, '-ss', str(start), '-t', str(dur), '-i', audio_path,
-                    '-i', gw, '-filter_complex',
-                    f'[1:a]loudnorm=I=-14:TP=-1.5[va];[2:a]volume={game_volume}[ga];[va][ga]amix=inputs=2:duration=first:normalize=0[a]',
+                    '-i', gw, '-filter_complex', mix,
                     '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k',
                     '-movflags', '+faststart', '-t', str(dur), out], check=True)
