@@ -2,7 +2,7 @@
 """Video format: original video (with its sound) on top, silent ball game below,
 sponsor banners inserted per the rules (see finalize.py).
 
-  python3 video_parts.py SOURCE.mp4 TRANSCRIPT.json PLAN.json OUTDIR BANNER [--fit crop|blur] [--only N ...]
+  python3 video_parts.py SOURCE.mp4 TRANSCRIPT.json PLAN.json OUTDIR BANNER|none [--fit crop|blur] [--only N ...]
 """
 import argparse, json, os, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -21,8 +21,11 @@ def build(idx, part, source, words_all, outdir, banner, fit):
     tmp = tempfile.mkdtemp(dir=outdir)
     game = os.path.join(tmp, 'game.mp4')
     ball_game.render(D, game, os.path.join(tmp, 'g.wav'), fps=FPS, seed=2000 + idx, rings=12)
-    ts = [round(snap(t, words) * FPS) / FPS for t in banner_times(D)]
-    bdur = probe_dur(banner)
+    if banner == 'none':
+        ts, bdur = [], 0
+    else:
+        ts = [round(snap(t, words) * FPS) / FPS for t in banner_times(D)]
+        bdur = probe_dur(banner)
     pieces = part['pieces']
     ins = []
     for a, b in pieces: ins += ['-ss', str(a), '-t', str(b - a), '-i', source]
