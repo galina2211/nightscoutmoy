@@ -2,7 +2,7 @@
 import json, os, re, sys
 D=os.path.dirname(os.path.abspath(__file__)); ep=int(sys.argv[1]); E=f"{D}/ep{ep}"
 head=open(f"{D}/core/_head.html").read(); tail=open(f"{D}/core/_tail.html").read()
-tim=json.load(open(f"{E}/timing.json")); TOTAL=round(tim[-1][0]+tim[-1][1]+2.6,2)
+tim=json.load(open(f"{E}/timing.json")); TOTAL=round(tim[-1][0]+tim[-1][1]+float(__import__('os').environ.get('PAD','2.6')),2)
 KEY=json.load(open(f"{D}/keywords.json"))[str(ep)]
 js=f"const L={json.dumps([[a,b] for a,b,_,_ in tim])};const TOTAL_={TOTAL};\n"+"const ln=i=>i<=1?0:L[i-1][0],le=i=>L[i-1][0]+L[i-1][1];\nfunction seq(arr){arr.forEach((x,k)=>S(x[0],k<arr.length-1?arr[k+1][0]:TOTAL_,x[1]))}\n"
 sc=open(f"{D}/engine_base.js").read()+"\n"+open(f"{D}/engine.js").read()+"\n"+open(f"{D}/engine_hd.js").read()+"\n"+js+open(f"{E}/scenes.js").read()

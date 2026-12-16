@@ -602,6 +602,18 @@ if EPN==23:
     hit(LS(10)+0.2,0.8);beat(LS(10),LS(11),92,(49,49,55,41.2))
     whoosh(LS(11)-0.2);whoosh(LS(12)-0.2);whoosh(LS(13)-0.2)
     beat(LS(11),END+3,100,(55,55,65.4,49))
+if EPN==24:
+    def ringfx(t,n=4,g=0.2):
+        for k in range(n):
+            for j in range(2):add(fx,t+k*0.5+j*0.12,np.sin(2*np.pi*(880 if j else 1040)*np.arange(T(0.1))/SR)*np.exp(-np.arange(T(0.1))/SR*14),g)
+    hit(0.02,0.9);ringfx(5.2,4,0.18)
+    beat(0.0,LS(3),98,(49,49,55,41.2));cash(LS(2)+3.0,0.5);ding(LS(2)+3.1,0.3)
+    beat(LS(3),LS(6),104,(55,65.4,73.4,49));hit(LS(3)+0.3,0.5);ding(LS(4)+1.0,0.25)
+    beat(LS(6),LS(8),108,(65.4,73.4,82.4,55));buzz(LS(6)+0.3,0.2);cash(LS(7)+1.0,0.3);ding(LS(7)+3.0,0.3)
+    ringfx(LS(8)+0.2,2,0.18);beat(LS(8),LS(10),100,(55,55,65.4,49))
+    beat(LS(10),LS(11),90,(49,49,55,41.2));hit(LS(10)+3.5,0.8)
+    whoosh(LS(11)-0.2);whoosh(LS(12)-0.2);whoosh(LS(13)-0.2)
+    beat(LS(11),END+3,100,(55,55,65.4,49))
 endphrase(END+0.3)
 
 # ========== СВЕДЕНИЕ ==========
