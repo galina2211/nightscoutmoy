@@ -2,7 +2,7 @@
 """Video format: original video (with its sound) on top, silent ball game below,
 sponsor banners inserted per the rules (see finalize.py).
 
-  python3 video_parts.py SOURCE.mp4 TRANSCRIPT.json PLAN.json OUTDIR BANNER|none [--fit crop|blur] [--only N ...]
+  python3 video_parts.py SOURCE.mp4|CHUNKS.json TRANSCRIPT.json PLAN.json OUTDIR BANNER|none [--fit crop|blur] [--only N ...]
 """
 import argparse, json, os, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -16,6 +16,18 @@ def top_filter(fit):
     return ("split[a][b];[a]scale=1080:960:force_original_aspect_ratio=increase,crop=1080:960,boxblur=20:2[bg];"
             "[b]scale=1080:960:force_original_aspect_ratio=decrease:flags=lanczos[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1")
 
+def split_sources(pieces, source):
+    """source is a video path, or a JSON list of [path, offset, from, to] chunks
+    (chunk time = source time - offset) that together cover the timeline."""
+    if not source.endswith('.json'):
+        return [(source, 0.0, a, b) for a, b in pieces]
+    chunks = json.load(open(source)); out = []
+    for a, b in pieces:
+        for path, off, c0, c1 in chunks:
+            lo, hi = max(a, c0), min(b, c1)
+            if hi - lo > 1e-3: out.append((path, off, lo, hi))
+    return out
+
 def build(idx, part, source, words_all, outdir, banner, fit):
     words, D = words_for(words_all, part['pieces'])
     tmp = tempfile.mkdtemp(dir=outdir)
@@ -28,7 +40,8 @@ def build(idx, part, source, words_all, outdir, banner, fit):
         bdur = probe_dur(banner)
     pieces = part['pieces']
     ins = []
-    for a, b in pieces: ins += ['-ss', str(a), '-t', str(b - a), '-i', source]
+    pieces = split_sources(pieces, source)
+    for path, off, a, b in pieces: ins += ['-ss', f'{a - off:.3f}', '-t', f'{b - a:.3f}', '-i', path]
     gi = len(pieces); ins += ['-i', game]
     for _ in ts: ins += ['-i', banner]
     n = len(ts); f = []
