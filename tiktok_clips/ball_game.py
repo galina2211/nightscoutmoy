@@ -27,6 +27,14 @@ class Game:
         s.events = []  # (time, kind, pitch)
         s.flash = 0.0
         s.t = 0.0
+        s.shake = 0.0
+        s.squash = 0.0          # squash amount after a bounce
+        s.squash_dir = (1.0, 0.0)
+        s.waves = []            # expanding shockwaves [x, y, r, life, col, width]
+        s.shards = []           # flying ring fragments [pos, vel, ang, spin, a0, len, life, col, r]
+        s.texts = []            # floating texts [x, y, txt, life, col]
+        s.stars = [[s.rng.uniform(0, W), s.rng.uniform(0, H), s.rng.uniform(0.5, 2.2), s.rng.uniform(0, 6.28)]
+                   for _ in range(70)]
         s.spawn()
 
     def spawn(s):
@@ -41,7 +49,7 @@ class Game:
                 spin=s.rng.choice([-1, 1]) * s.rng.uniform(0.6, 1.6),
                 gap=math.radians(s.rng.uniform(38, 52)),
                 hue=base_h + i / s.n_rings * 0.85,
-                pop=0.0,
+                pop=0.0, hit=0.0, born=s.t + i * 0.05,
             ))
         s.ball_r = 17
         s.p = np.array([s.cx + s.rng.uniform(-10, 10), s.cy - 20.0])
@@ -81,9 +89,21 @@ class Game:
                     s.v *= min(target, 1500) / sp
                     s.ball_h += 0.04
                     s.events.append((s.t, 'bounce', len(s.rings)))
+                    s.bounce_fx(ring, n)
                 s.p = (s.cx, s.cy) + n * (ring['r'] - 3 - s.ball_r - 0.5)
         s.trail.append((s.p.copy(), s.ball_h))
-        s.trail = s.trail[-14:]
+        s.trail = s.trail[-40:]
+
+    def bounce_fx(s, ring, n):
+        ring['hit'] = 1.0
+        s.squash = 1.0; s.squash_dir = (float(n[0]), float(n[1]))
+        cp = s.p + n * s.ball_r
+        col = hsv(s.ball_h, 0.6, 1)
+        s.waves.append([cp[0], cp[1], 4.0, 1.0, col, 4])
+        for _ in range(14):
+            a = math.atan2(-n[1], -n[0]) + s.rng.uniform(-1.2, 1.2)
+            sp = s.rng.uniform(150, 520)
+            s.particles.append([cp.copy(), np.array([math.cos(a), math.sin(a)]) * sp, 0.6, col])
 
     def break_ring(s, ring):
         s.rings.pop(0)
@@ -91,7 +111,20 @@ class Game:
         s.flash = 1.0
         s.events.append((s.t, 'pop', s.score))
         col = hsv(ring['hue'])
-        for k in range(70):
+        s.shake = 1.0
+        s.waves.append([s.cx, s.cy, ring['r'], 1.0, col, 10])
+        s.texts.append([s.p[0], s.p[1] - 30, '+1', 1.0, col])
+        if s.score % 5 == 0:
+            s.texts.append([s.cx, s.cy, f'{s.score}!', 1.4, (1, 0.85, 0.2)])
+        # shards: the ring breaks into arc pieces that fly outwards and spin
+        seg = 12
+        for k in range(seg):
+            a0 = ring['ang'] + ring['gap'] + k * (2 * math.pi - ring['gap']) / seg
+            ln = (2 * math.pi - ring['gap']) / seg * 0.8
+            mid = a0 + ln / 2
+            vel = np.array([math.cos(mid), math.sin(mid)]) * s.rng.uniform(150, 380) + np.array([0, -s.rng.uniform(50, 250)])
+            s.shards.append([np.array([s.cx, s.cy], float), vel, 0.0, s.rng.uniform(-4, 4), a0, ln, 1.0, col, ring['r']])
+        for k in range(110):
             a = s.rng.uniform(0, 2 * math.pi)
             if (a - ring['ang']) % (2 * math.pi) < ring['gap']:
                 continue
@@ -108,6 +141,19 @@ class Game:
             p[0] += p[1] * dt
             p[2] -= dt * 1.2
         s.particles = [p for p in s.particles if p[2] > 0]
+        s.shake = max(0.0, s.shake - dt * 4)
+        s.squash = max(0.0, s.squash - dt * 7)
+        for r in s.rings: r['hit'] = max(0.0, r['hit'] - dt * 5)
+        for w in s.waves:
+            w[2] += dt * (380 if w[5] > 5 else 160); w[3] -= dt * (1.6 if w[5] > 5 else 3)
+        s.waves = [w for w in s.waves if w[3] > 0]
+        for sh in s.shards:
+            sh[1][1] += 1100 * dt; sh[0] += sh[1] * dt; sh[2] += sh[3] * dt; sh[6] -= dt * 1.1
+        s.shards = [x for x in s.shards if x[6] > 0]
+        for t in s.texts:
+            t[1] -= 70 * dt; t[3] -= dt * 1.2
+        s.texts = [t for t in s.texts if t[3] > 0]
+        s.particles = s.particles[-600:]
 
     def draw(s, ctx):
         W, H = s.W, s.H
@@ -116,33 +162,88 @@ class Game:
         grad.add_color_stop_rgb(0, 0.07, 0.07, 0.12)
         grad.add_color_stop_rgb(1, 0.01, 0.01, 0.03)
         ctx.set_source(grad); ctx.paint()
+        # twinkling background stars
+        for x, y, sz, ph in s.stars:
+            al = 0.15 + 0.25 * (0.5 + 0.5 * math.sin(s.t * 2 + ph))
+            ctx.set_source_rgba(0.7, 0.8, 1, al)
+            ctx.arc(x, y, sz, 0, 2 * math.pi); ctx.fill()
         if s.flash > 0:
             ctx.set_source_rgba(1, 1, 1, 0.12 * s.flash); ctx.paint()
+        ctx.save()
+        if s.shake > 0:
+            k = 14 * s.shake ** 2
+            ctx.translate(s.rng.uniform(-k, k), s.rng.uniform(-k, k))
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
         for i, r in enumerate(s.rings):
-            col = hsv(r['hue'])
-            lw = 7 if i == 0 else 5
+            grow = min(1.0, max(0.0, (s.t - r['born']) / 0.35))
+            grow = 1 - (1 - grow) ** 3
+            if grow <= 0: continue
+            rr = r['r'] * (0.6 + 0.4 * grow) + (4 * r['hit'] if i == 0 else 0)
+            col = hsv(r['hue'], 0.85 - 0.6 * r['hit'], 1.0)
+            pulse = 0.5 + 0.5 * math.sin(s.t * 3 + i * 0.6)
+            lw = (7 if i == 0 else 5) + 3 * r['hit']
             a0 = r['ang'] + r['gap']
             a1 = r['ang'] + 2 * math.pi
-            # glow
-            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
-            ctx.set_source_rgba(*col, 0.18 if i == 0 else 0.10)
-            ctx.set_line_width(lw + 12)
-            ctx.arc(s.cx, s.cy, r['r'], a0, a1); ctx.stroke()
-            ctx.set_source_rgba(*col, 1.0 if i == 0 else 0.75)
+            for gw, ga in ((lw + 26, 0.06), (lw + 12, 0.16 if i == 0 else 0.09)):
+                ctx.set_source_rgba(*col, (ga + 0.05 * pulse + 0.25 * r['hit']) * grow)
+                ctx.set_line_width(gw)
+                ctx.arc(s.cx, s.cy, rr, a0, a1); ctx.stroke()
+            ctx.set_source_rgba(*col, (1.0 if i == 0 else 0.75) * grow)
             ctx.set_line_width(lw)
-            ctx.arc(s.cx, s.cy, r['r'], a0, a1); ctx.stroke()
+            ctx.arc(s.cx, s.cy, rr, a0, a1); ctx.stroke()
+            if i == 0:  # glowing gap edges
+                for ea in (a0, a1):
+                    ex, ey = s.cx + math.cos(ea) * rr, s.cy + math.sin(ea) * rr
+                    ctx.set_source_rgba(1, 1, 1, 0.5 + 0.4 * pulse)
+                    ctx.arc(ex, ey, 6, 0, 2 * math.pi); ctx.fill()
+        for w in s.waves:
+            ctx.set_source_rgba(*w[4], max(0, w[3]) * 0.8)
+            ctx.set_line_width(w[5] * max(0.2, w[3]))
+            ctx.arc(w[0], w[1], w[2], 0, 2 * math.pi); ctx.stroke()
+        for sh in s.shards:
+            pos, _, ang, _, a0, ln, life, col, rad = sh
+            ctx.save(); ctx.translate(pos[0], pos[1]); ctx.rotate(ang)
+            ctx.set_source_rgba(*col, max(0, life)); ctx.set_line_width(7)
+            ctx.arc(0, 0, rad, a0, a0 + ln); ctx.stroke(); ctx.restore()
         for p in s.particles:
-            ctx.set_source_rgba(*p[3], max(0, p[2]))
-            ctx.arc(p[0][0], p[0][1], 3.5, 0, 2 * math.pi); ctx.fill()
+            al = max(0, min(1, p[2]))
+            ctx.set_source_rgba(*p[3], al)
+            ctx.arc(p[0][0], p[0][1], 1.5 + 2.5 * al, 0, 2 * math.pi); ctx.fill()
         if s.rings:
-            for k, (pos, h) in enumerate(s.trail):
-                al = (k + 1) / len(s.trail)
-                ctx.set_source_rgba(*hsv(h), 0.35 * al)
-                ctx.arc(pos[0], pos[1], s.ball_r * (0.4 + 0.6 * al), 0, 2 * math.pi); ctx.fill()
-            ctx.set_source_rgba(*hsv(s.ball_h), 0.25)
-            ctx.arc(s.p[0], s.p[1], s.ball_r * 2, 0, 2 * math.pi); ctx.fill()
-            ctx.set_source_rgb(*hsv(s.ball_h, 0.35, 1))
-            ctx.arc(s.p[0], s.p[1], s.ball_r, 0, 2 * math.pi); ctx.fill()
+            # rainbow comet trail
+            n = len(s.trail)
+            for k in range(1, n):
+                (p0, h0), (p1, h1) = s.trail[k - 1], s.trail[k]
+                al = k / n
+                ctx.set_source_rgba(*hsv(h1 + k * 0.012), 0.55 * al)
+                ctx.set_line_width(2 * s.ball_r * (0.15 + 0.85 * al))
+                ctx.move_to(*p0); ctx.line_to(*p1); ctx.stroke()
+            # outer glow
+            g = cairo.RadialGradient(s.p[0], s.p[1], s.ball_r * 0.5, s.p[0], s.p[1], s.ball_r * 3.2)
+            c = hsv(s.ball_h)
+            g.add_color_stop_rgba(0, *c, 0.55); g.add_color_stop_rgba(1, *c, 0)
+            ctx.set_source(g); ctx.arc(s.p[0], s.p[1], s.ball_r * 3.2, 0, 2 * math.pi); ctx.fill()
+            # squash & stretch along the bounce normal
+            ctx.save(); ctx.translate(*s.p)
+            ctx.rotate(math.atan2(s.squash_dir[1], s.squash_dir[0]))
+            q = 0.35 * s.squash
+            ctx.scale(1 - q, 1 + q * 0.8)
+            bg = cairo.RadialGradient(-s.ball_r * 0.35, -s.ball_r * 0.35, 1, 0, 0, s.ball_r)
+            bg.add_color_stop_rgb(0, 1, 1, 1)
+            bg.add_color_stop_rgb(0.45, *hsv(s.ball_h, 0.35, 1))
+            bg.add_color_stop_rgb(1, *hsv(s.ball_h, 0.8, 0.85))
+            ctx.set_source(bg); ctx.arc(0, 0, s.ball_r, 0, 2 * math.pi); ctx.fill()
+            ctx.restore()
+        ctx.select_font_face("Inter Display", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        for x, y, txt, life, col in s.texts:
+            big = txt != '+1'
+            ctx.set_font_size((90 if big else 44) * (1 + 0.3 * max(0, life - 0.8)))
+            ext = ctx.text_extents(txt)
+            ctx.move_to(x - ext.width / 2 - ext.x_bearing, y)
+            ctx.text_path(txt)
+            ctx.set_source_rgba(0, 0, 0, min(1, life)); ctx.set_line_width(7); ctx.stroke_preserve()
+            ctx.set_source_rgba(*col, min(1, life)); ctx.fill()
+        ctx.restore()
         # HUD
         ctx.select_font_face("Inter Display", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
         txt = f"СЧЁТ {s.score}"
