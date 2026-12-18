@@ -4,6 +4,6 @@ await p.goto('file:///home/user/nightscoutmoy/series/perekup/render/ep27/scene.h
 const tot=await p.evaluate(()=>window.TOTAL);let bad=0;
 for(let t=0;t<tot;t+=0.25){const r=await p.evaluate(t=>{try{window.draw(t);return document.body.innerHTML.includes('NaN')?'NaN':'ok'}catch(e){return 'ERR '+e.message}},t);if(r!=='ok'){bad++;if(bad<6)console.log(t,r)}}
 console.log('bad',bad,errs.slice(0,3));
-const ts=[1.1,6.3,10.2];
+const ts=[0.3,1,3,5,7.5,9,12,14,17,19,22,24,27,29,32,34,37,40];
 for(const t of ts){await p.evaluate(t=>window.draw(t),t);await p.screenshot({path:`/tmp/claude-0/s/409969616839/scratchpad/p27/f${String(t).padStart(2,'0')}.jpg`,type:'jpeg',quality:60});}
 await b.close()})();
