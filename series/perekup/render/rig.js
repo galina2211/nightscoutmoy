@@ -14,10 +14,10 @@ const POSE={
  slump:(t)=>({bob:20,lean:16,aL:[10,10],aR:[8,8],lL:[8,8],lR:[-8,-8],head:18})
 };
 const LOOKS={ // одежда персонажей
- mamut:{shirt:'#8A5A38',shirt2:'#6A4328',pants:'#2E3A5A',shoe:'#F4F1E8',skin:'#EDC29C',belly:1.0,who:'hero'},
- mikh:{shirt:'#7A1F5A',shirt2:'#5A1440',pants:'#2A2E3A',shoe:'#16131b',skin:'#E4B48E',belly:1.25,who:'mikh'},
- boss:{shirt:'#1E6A44',shirt2:'#164F34',pants:'#16131b',shoe:'#16131b',skin:'#E8C4A0',belly:1.15,who:'dad'},
- perekup:{shirt:'#D9A43B',shirt2:'#B8862C',pants:'#2E4A78',shoe:'#454B57',skin:'#EDC29C',belly:0.9,who:'hero'}
+ mamut:{shirt:'#8A5A38',shirt2:'#6A4328',pants:'#2E3A5A',shoe:'#F4F1E8',skin:'#EDC29C',belly:0.8,who:'hero'},
+ mikh:{shirt:'#7A1F5A',shirt2:'#5A1440',pants:'#2A2E3A',shoe:'#16131b',skin:'#E4B48E',belly:1.0,who:'mikh'},
+ boss:{shirt:'#1E6A44',shirt2:'#164F34',pants:'#16131b',shoe:'#16131b',skin:'#E8C4A0',belly:0.95,who:'dad'},
+ perekup:{shirt:'#D9A43B',shirt2:'#B8862C',pants:'#2E4A78',shoe:'#454B57',skin:'#EDC29C',belly:0.75,who:'hero'}
 };
 function fig(o){
  const L={...(LOOKS[o.look||'mamut']||LOOKS.mamut),...(o.mod||{})};
@@ -39,8 +39,8 @@ function fig(o){
  s+=_seg(sR,aR.e,66,L.shirt2)+_seg(aR.e,aR.h,50,L.skin)+`<circle cx="${aR.h[0]}" cy="${aR.h[1]}" r="34" fill="${L.skin}" ${OL(6)}/>`;
  s+=_seg(hR,lR.k,84,L.pants)+_seg(lR.k,lR.f,74,L.pants)+shoeS(lR.f,1);
  // торс
- const bw=118*bl,bx=Math.sin(_rad(lean))*60,wy=hipY+60;
- s+=`<path d="M${sL[0]-8},${sL[1]-14} Q${shoulder[0]},${shoulder[1]-52} ${sR[0]+8},${sR[1]-14} L${sR[0]-6},${sR[1]+80} Q${bw+bx+40},${hipY-90} ${bw+bx+8},${hipY-10} Q${bw+bx},${wy} ${bw-30},${wy} L${-bw+30},${wy} Q${-bw+bx},${wy} ${-bw+bx-8},${hipY-10} Q${-bw+bx-40},${hipY-90} ${sL[0]+6},${sL[1]+80}Z" fill="${L.shirt}" ${OL(8)}/>`;
+ const bw=70+22*(bl-0.9),bx=Math.sin(_rad(lean))*60,wy=hipY+60;
+ s+=`<path d="M${sL[0]-8},${sL[1]-14} Q${shoulder[0]},${shoulder[1]-52} ${sR[0]+8},${sR[1]-14} L${sR[0]-6},${sR[1]+80} Q${bw+bx+30},${hipY-120} ${bw+bx+4},${hipY-10} Q${bw+bx},${wy} ${bw-30},${wy} L${-bw+30},${wy} Q${-bw+bx},${wy} ${-bw+bx-8},${hipY-10} Q${-bw+bx-30},${hipY-120} ${sL[0]+6},${sL[1]+80}Z" fill="${L.shirt}" ${OL(8)}/>`;
  s+=`<path d="M${sL[0]+30},${sL[1]+30} Q${shoulder[0]},${shoulder[1]+190} ${sR[0]-30},${sR[1]+30}" fill="none" stroke="${L.shirt2}" stroke-width="10" opacity=".5"/>`;
  s+=`<path d="M-66,${hipY+40} L66,${hipY+40}" stroke="#16131b" stroke-width="12"/><rect x="-18" y="${hipY+28}" width="36" height="24" rx="4" fill="#E8C14E" ${OL(4)}/>`;
  if(L.who==='hero')s+=`<path d="M${shoulder[0]-60},${shoulder[1]} L${shoulder[0]},${shoulder[1]+130} L${shoulder[0]+60},${shoulder[1]}" fill="none" stroke="${L.shirt2}" stroke-width="12"/>`;
