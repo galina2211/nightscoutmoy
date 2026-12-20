@@ -1,0 +1,27 @@
+Options -Indexes
+DirectoryIndex index.html
+AddDefaultCharset utf-8
+
+RewriteEngine On
+# HTTPS
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Службовий файл не віддаємо
+RewriteRule ^api/_lib\.php$ - [F,L]
+
+# /api/orders -> /api/orders.php
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^api/([a-z-]+)$ api/$1.php [L,QSA]
+
+# /account -> account.html
+RewriteRule ^account$ account.html [L]
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  <FilesMatch "\.(webp|png|jpe?g|svg)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>

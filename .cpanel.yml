@@ -1,0 +1,5 @@
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home3/pelmenno/public_html/
+    - /bin/cp -R pelmennobar/public/. $DEPLOYPATH
