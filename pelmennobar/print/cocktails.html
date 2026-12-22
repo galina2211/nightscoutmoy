@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>PELMENNObar — Карта алкогольних коктейлів</title>
+<style>
+@font-face{font-family:Lora;font-weight:400;font-style:normal;src:url(fonts/lora-cyrillic-400-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:Lora;font-weight:400;font-style:normal;src:url(fonts/lora-latin-400-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Lora;font-weight:500;font-style:normal;src:url(fonts/lora-cyrillic-500-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:Lora;font-weight:500;font-style:normal;src:url(fonts/lora-latin-500-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Lora;font-weight:400;font-style:italic;src:url(fonts/lora-cyrillic-400-italic.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:Lora;font-weight:400;font-style:italic;src:url(fonts/lora-latin-400-italic.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Golos;font-weight:400;src:url(fonts/golos-text-cyrillic-400-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:Golos;font-weight:400;src:url(fonts/golos-text-latin-400-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F,U+20B4}
+@font-face{font-family:Golos;font-weight:500;src:url(fonts/golos-text-cyrillic-500-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:Golos;font-weight:500;src:url(fonts/golos-text-latin-500-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F,U+20B4}
+@font-face{font-family:Golos;font-weight:600;src:url(fonts/golos-text-cyrillic-600-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:Golos;font-weight:600;src:url(fonts/golos-text-latin-600-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F,U+20B4}
+
+:root{--green:#173e32;--deep:#102c24;--cream:#f5f0e5;--gold:#d4b978;--gold-ink:#a8894a;--ink:#203e33;--muted:#787f71;--line:#d8d4c4}
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+html,body{margin:0;background:#e9e4d7}
+body{font-family:Golos,Arial,sans-serif;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{width:210mm;height:297mm;margin:0 auto;background:var(--cream);display:flex;flex-direction:column;overflow:hidden;position:relative}
+
+/* Шапка в стилі верхнього блоку сайту */
+.top{flex-shrink:0;background:var(--green);color:var(--cream);padding:11mm 16mm 8.5mm;position:relative;overflow:hidden}
+.top:before,.top:after{content:'';position:absolute;border:1px solid #c9b47826;border-radius:50%}
+.top:before{width:150mm;height:150mm;right:-55mm;top:-62mm}
+.top:after{width:95mm;height:95mm;right:-22mm;top:-30mm}
+.head{display:flex;justify-content:space-between;align-items:flex-start;position:relative}
+.logo{font-family:Lora,Georgia,serif;font-size:21pt;letter-spacing:-.6pt;line-height:1}
+.logo i{color:var(--gold);font-weight:400}
+.logo small{display:block;font-family:Golos;font-size:5.6pt;letter-spacing:2.6pt;font-weight:500;margin-top:2.2mm;text-align:center}
+.age{border:1px solid #d4b97888;color:var(--gold);border-radius:40px;padding:1.6mm 3.6mm;font-size:7pt;letter-spacing:1.6pt;font-weight:600}
+.eyebrow{color:var(--gold);font-size:7pt;text-transform:uppercase;letter-spacing:2.4pt;font-weight:600;display:flex;align-items:center;gap:3.5mm;margin:7mm 0 3mm;position:relative}
+.eyebrow:before{content:'';width:7mm;height:1px;background:currentColor}
+h1{font:400 36pt/1 Lora,Georgia,serif;letter-spacing:-1.6pt;margin:0;position:relative}
+h1 em{color:var(--gold)}
+.lead{margin:3mm 0 0;font-size:9.5pt;color:#f5f0e5bf;position:relative}
+
+/* Меню */
+main{flex:1 1 auto;min-height:0;padding:7mm 16mm 0;columns:2;column-gap:12mm;column-fill:balance}
+section{break-inside:avoid;margin:0 0 6mm}
+h2{display:flex;align-items:baseline;gap:2.6mm;margin:0 0 3.2mm;padding-bottom:2.2mm;border-bottom:1px solid var(--green);font-family:Golos;font-weight:600;font-size:8pt;letter-spacing:2pt;text-transform:uppercase;color:var(--green)}
+h2 span{font:italic 400 13pt Lora,Georgia,serif;letter-spacing:0;text-transform:none;color:var(--gold-ink)}
+.item{margin:0 0 2.8mm}
+.row{display:flex;align-items:baseline;gap:2mm}
+.name{font:500 11pt/1.25 Lora,Georgia,serif;color:var(--ink)}
+.dots{flex:1;border-bottom:1px dotted #b9b6a6;transform:translateY(-1.2mm);min-width:6mm}
+.price{font-weight:600;font-size:9.5pt;white-space:nowrap;color:var(--green)}
+.price .blank{display:inline-block;width:10mm;border-bottom:1px solid var(--gold-ink);margin-right:1mm}
+.desc{font-size:7.8pt;line-height:1.4;color:var(--muted);margin-top:.6mm;padding-right:12mm}
+.signature .name:after{content:'★';color:var(--gold-ink);font-size:6.5pt;margin-left:1.6mm;vertical-align:.25em}
+
+/* Підвал */
+footer{flex-shrink:0;margin:0 16mm;padding:4mm 0 7mm;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-end;font-size:7.5pt;color:var(--muted)}
+footer strong{display:block;font:italic 400 12pt Lora,Georgia,serif;color:var(--green);margin-bottom:1mm}
+footer .right{text-align:right;line-height:1.55}
+.note{font-size:7pt;letter-spacing:.2pt}
+
+@media screen{body{padding:10mm 0}.page{box-shadow:0 10px 40px #0002}}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <div class="head">
+      <div class="logo">PELMENNO<i>bar</i><small>КАФЕ · УЖГОРОД · ДОМАШНІЙ СМАК</small></div>
+      <div class="age">18+</div>
+    </div>
+    <div class="eyebrow">Барна карта</div>
+    <h1>Карта алкогольних <em>коктейлів</em></h1>
+    <p class="lead">Коктейлі, пиво, мохіто, аперол, Finlandia та вишньовка</p>
+  </div>
+
+  <main>
+    <section class="signature">
+      <h2><span>01</span>Авторські коктейлі</h2>
+      <div class="item"><div class="row"><span class="name">Блакитний тропік</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">Ром, Blue Curacao, апельсиновий і ананасовий соки, Спрайт</div></div>
+      <div class="item"><div class="row"><span class="name">Храм Шерлі з джином</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">Джин, гренадин, Спрайт, апельсиновий сік</div></div>
+      <div class="item"><div class="row"><span class="name">Попкорн-ваніль</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">Горілка, сироп ваніль і попкорн, яблучний і ананасовий соки, Спрайт</div></div>
+      <div class="item"><div class="row"><span class="name">Блакитний лимон</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">Джин, Blue Curacao, лимонний сироп, Спрайт, апельсиновий сік</div></div>
+      <div class="item"><div class="row"><span class="name">Гренадіновий захід</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">Текіла, гренадин, апельсиновий і ананасовий соки, Спрайт</div></div>
+      <div class="item"><div class="row"><span class="name">Ванільне яблуко</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">Віскі, сироп ваніль, лимонний сироп, яблучний сік, Спрайт</div></div>
+      <div class="item"><div class="row"><span class="name">Піна-колада</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">Malibu, ананасовий сік, кокосовий сироп, вершки, молоко, лимон</div></div>
+    </section>
+
+    <section>
+      <h2><span>02</span>Мохіто алкогольне</h2>
+      <div class="item"><div class="row"><span class="name">Класичний</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">Білий ром, лайм, м’ята, цукровий сироп, содова</div></div>
+      <div class="item"><div class="row"><span class="name">З малиною</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">Білий ром, лайм, м’ята, малина, цукровий сироп, содова</div></div>
+    </section>
+
+    <section>
+      <h2><span>03</span>Пиво</h2>
+      <div class="item"><div class="row"><span class="name">Світле</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">0,5 л</div></div>
+      <div class="item"><div class="row"><span class="name">Темне</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">0,5 л</div></div>
+      <div class="item"><div class="row"><span class="name">Пшеничне</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">0,5 л</div></div>
+    </section>
+
+    <section>
+      <h2><span>04</span>Аперол</h2>
+      <div class="item"><div class="row"><span class="name">Аперол шприц</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">Aperol, Prosecco, содова, апельсин</div></div>
+      <div class="item"><div class="row"><span class="name">Аперол тонік</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">Aperol, тонік, апельсин</div></div>
+    </section>
+
+    <section>
+      <h2><span>05</span>Finlandia</h2>
+      <div class="item"><div class="row"><span class="name">Finlandia тонік</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">Finlandia, тонік, лайм</div></div>
+      <div class="item"><div class="row"><span class="name">Finlandia з соком</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">Finlandia, апельсиновий сік</div></div>
+    </section>
+
+    <section>
+      <h2><span>06</span>Вино і мартіні</h2>
+      <div class="item"><div class="row"><span class="name">Martini Bianco тонік</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">Martini Bianco, тонік, лимон</div></div>
+      <div class="item"><div class="row"><span class="name">Вино з соком</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">Вино, сік на вибір</div></div>
+    </section>
+
+    <section>
+      <h2><span>07</span>Вишньовка</h2>
+      <div class="item"><div class="row"><span class="name">Вишньовка</span><span class="dots"></span><span class="price"><span class="blank"></span>₴</span></div><div class="desc">50 мл</div></div>
+    </section>
+  </main>
+
+  <footer>
+    <div><strong>Своє місце. Свій смак.</strong><span class="note">Алкоголь відпускається особам віком від 18 років. Ціни вказано в гривнях.</span></div>
+    <div class="right">Ужгород, Собранецька, 146б<br>+380 (95) 528 26 68 · @pelmennobar</div>
+  </footer>
+</div>
+</body>
+</html>
