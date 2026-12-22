@@ -39,31 +39,32 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#000}
 <body>
 <div id="stage">
   <!-- 0–2 c: швидкі крупні плани -->
-  <div class="layer" id="a1"><div class="ph" style="background-image:url(../public/food/scramble-chicken-real.jpeg)"></div><div class="tint"></div><div class="warm"></div></div>
-  <div class="layer" id="a2"><div class="ph" style="background-image:url(../public/food/meat-skillet.webp)"></div><div class="tint"></div><div class="warm"></div></div>
-  <div class="layer" id="a3"><div class="ph" style="background-image:url(../public/food/wing-set.webp)"></div><div class="tint"></div><div class="warm"></div></div>
+  <div class="layer" id="a1"><div class="ph" style="background-image:url(img/scramble-salmon-9x16.jpg)"></div><div class="tint"></div><div class="warm"></div></div>
+  <div class="layer" id="a2"><div class="ph" style="background-image:url(img/shakshuka.jpg)"></div><div class="tint"></div><div class="warm"></div></div>
+  <div class="layer" id="a3"><div class="ph" style="background-image:url(img/potato-dill.jpg)"></div><div class="tint"></div><div class="warm"></div></div>
   <!-- 2–5 c: обід -->
-  <div class="layer" id="b1"><div class="ph" style="background-image:url(../public/food/salmon-steak.webp)"></div><div class="tint"></div><div class="warm"></div></div>
-  <div class="layer" id="b2"><div class="ph" style="background-image:url(../public/food/hero-pelmeni.webp)"></div><div class="tint"></div><div class="warm"></div></div>
+  <div class="layer" id="b1"><div class="ph" style="background-image:url(img/salmon-terrace.jpg);background-position:50% 70%"></div><div class="tint"></div><div class="warm"></div></div>
+  <div class="layer" id="b2"><div class="ph" style="background-image:url(img/lavash.jpg)"></div><div class="tint"></div><div class="warm"></div></div>
   <!-- 5–8 c: вечір -->
   <div class="layer" id="c1"><div class="ph" style="background-image:url(../public/food/mulled-wine.webp)"></div><div class="tint"></div><div class="warm"></div></div>
   <div class="layer" id="c2"><div class="ph" style="background-image:url(../public/food/cappuccino.webp)"></div><div class="tint"></div><div class="warm"></div></div>
   <!-- 8–11 c: збірний кадр -->
   <div class="layer" id="d1"><div class="ph grid">
-    <div style="background-image:url(../public/food/hero-pelmeni.webp)"></div>
+    <div style="background-image:url(img/shakshuka.jpg)"></div>
     <div style="background-image:url(../public/food/mulled-wine.webp)"></div>
-    <div style="background-image:url(../public/food/salmon-steak.webp)"></div>
-    <div style="background-image:url(../public/food/meat-skillet.webp)"></div>
-    <div style="background-image:url(../public/food/cappuccino.webp)"></div>
-    <div style="background-image:url(../public/food/wing-set.webp)"></div>
+    <div style="background-image:url(img/salmon-terrace.jpg);background-position:50% 72%"></div>
+    <div style="background-image:url(img/lavash.jpg)"></div>
+    <div style="background-image:url(img/potato-dill.jpg)"></div>
+    <div style="background-image:url(../public/food/hero-pelmeni.webp)"></div>
   </div><div class="warm" style="background:linear-gradient(180deg,rgba(10,28,22,.2),rgba(10,28,22,.55) 45%,rgba(10,28,22,.88))"></div></div>
   <!-- 11–12 c: фінал -->
   <div class="layer" id="end"></div>
 
   <div class="scrim" id="s1" style="top:560px"></div>
+  <div class="scrim" id="s2" style="top:180px"></div>
   <div class="scrim" id="s4" style="top:760px"></div>
   <div class="txt" id="t1" style="top:760px"><div class="big">Після <i>13:00</i>…</div></div>
-  <div class="txt" id="t2" style="top:1180px"><div class="big">час для нормального обіду</div><div class="sub">не перекусу, а поїсти</div></div>
+  <div class="txt" id="t2" style="top:330px"><div class="big">час для нормального обіду</div><div class="sub">не перекусу, а поїсти</div></div>
   <div class="txt" id="t3" style="top:1180px"><div class="big">…і для вечора з&nbsp;напоями</div><div class="sub">глінтвейн • кава • коктейлі</div></div>
   <div class="txt" id="t4" style="top:900px"><div class="big"><i>Пельменно</i> чекає</div><div class="sub">до пізнього вечора</div></div>
   <div class="txt" id="t4b" style="top:1430px"><div class="addr pill">Ужгород · Собранецька, 146</div></div>
@@ -101,6 +102,7 @@ window.render=function(t){
   // 11–12: end card
   $('end').style.opacity=clamp((t-10.9)/.3);
   $('s1').style.opacity=win(t,0,2.05,.15,.15);
+  $('s2').style.opacity=win(t,2.1,5.0,.3,.2);
   $('s4').style.opacity=win(t,8.1,11.0,.4,.25);
   text('t1',t,.12,2.0,.3,.15);
   text('t2',t,2.25,5.0,.35,.2);
