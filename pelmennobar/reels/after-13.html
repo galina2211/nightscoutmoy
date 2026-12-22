@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Reels — Після 13:00</title>
+<style>
+@font-face{font-family:Lora;font-weight:600;src:url(../print/fonts/lora-cyrillic-600-normal.woff2) format("woff2");unicode-range:U+0400-04FF}
+@font-face{font-family:Lora;font-weight:600;src:url(../print/fonts/lora-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Lora;font-weight:500;font-style:italic;src:url(../print/fonts/lora-cyrillic-500-italic.woff2) format("woff2");unicode-range:U+0400-04FF}
+@font-face{font-family:Lora;font-weight:500;font-style:italic;src:url(../print/fonts/lora-latin-500-italic.woff2) format("woff2")}
+@font-face{font-family:Golos;font-weight:500;src:url(../print/fonts/golos-text-cyrillic-500-normal.woff2) format("woff2");unicode-range:U+0400-04FF}
+@font-face{font-family:Golos;font-weight:500;src:url(../print/fonts/golos-text-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Golos;font-weight:600;src:url(../print/fonts/golos-text-cyrillic-600-normal.woff2) format("woff2");unicode-range:U+0400-04FF}
+@font-face{font-family:Golos;font-weight:600;src:url(../print/fonts/golos-text-latin-600-normal.woff2) format("woff2")}
+:root{--green:#173e32;--deep:#102c24;--cream:#f5f0e5;--gold:#d4b978}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#000}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:var(--deep)}
+.layer{position:absolute;inset:0;opacity:0;overflow:hidden}
+.ph{position:absolute;inset:0;background-size:cover;background-position:center;will-change:transform}
+.warm{position:absolute;inset:0;background:linear-gradient(180deg,rgba(16,44,36,.15) 0%,rgba(16,44,36,0) 30%,rgba(16,44,36,.25) 55%,rgba(10,28,22,.82) 100%);mix-blend-mode:normal}
+.tint{position:absolute;inset:0;background:rgba(255,150,60,.08);mix-blend-mode:soft-light}
+.grid{position:absolute;inset:-40px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr 1fr;gap:14px;background:var(--deep)}
+.grid div{background-size:cover;background-position:center;border-radius:26px}
+.txt{position:absolute;left:80px;right:80px;text-align:center;color:var(--cream);opacity:0;text-shadow:0 0 36px rgba(0,0,0,.75),0 3px 10px rgba(0,0,0,.6)}
+.scrim{position:absolute;left:-200px;right:-200px;height:620px;background:radial-gradient(ellipse at center,rgba(8,22,17,.78) 0%,rgba(8,22,17,.45) 45%,rgba(8,22,17,0) 72%);opacity:0}
+.big{font-family:Lora;font-weight:600;font-size:118px;line-height:1.05;letter-spacing:-2px}
+.big i{font-style:italic;font-weight:500;color:var(--gold)}
+.sub{font-family:Golos;font-weight:500;font-size:50px;line-height:1.25;margin-top:26px;color:var(--cream)}
+.tag{font-family:Golos;font-weight:600;font-size:40px;letter-spacing:6px;text-transform:uppercase;color:var(--gold)}
+.addr{font-family:Golos;font-weight:500;font-size:42px;letter-spacing:2px}
+.pill{display:inline-block;padding:18px 38px;border:3px solid var(--gold);border-radius:999px}
+#end{background:radial-gradient(circle at 50% 42%,#1e5040 0%,var(--green) 45%,var(--deep) 100%)}
+.logo{font-family:Lora;font-weight:600;font-size:118px;letter-spacing:-3px;color:var(--cream)}
+.logo i{font-style:italic;font-weight:500;color:var(--gold)}
+.logo small{display:block;font-family:Golos;font-weight:500;font-size:30px;letter-spacing:9px;margin-top:26px;color:var(--cream);opacity:.85}
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- 0–2 c: швидкі крупні плани -->
+  <div class="layer" id="a1"><div class="ph" style="background-image:url(../public/food/scramble-chicken-real.jpeg)"></div><div class="tint"></div><div class="warm"></div></div>
+  <div class="layer" id="a2"><div class="ph" style="background-image:url(../public/food/meat-skillet.webp)"></div><div class="tint"></div><div class="warm"></div></div>
+  <div class="layer" id="a3"><div class="ph" style="background-image:url(../public/food/wing-set.webp)"></div><div class="tint"></div><div class="warm"></div></div>
+  <!-- 2–5 c: обід -->
+  <div class="layer" id="b1"><div class="ph" style="background-image:url(../public/food/salmon-steak.webp)"></div><div class="tint"></div><div class="warm"></div></div>
+  <div class="layer" id="b2"><div class="ph" style="background-image:url(../public/food/hero-pelmeni.webp)"></div><div class="tint"></div><div class="warm"></div></div>
+  <!-- 5–8 c: вечір -->
+  <div class="layer" id="c1"><div class="ph" style="background-image:url(../public/food/mulled-wine.webp)"></div><div class="tint"></div><div class="warm"></div></div>
+  <div class="layer" id="c2"><div class="ph" style="background-image:url(../public/food/cappuccino.webp)"></div><div class="tint"></div><div class="warm"></div></div>
+  <!-- 8–11 c: збірний кадр -->
+  <div class="layer" id="d1"><div class="ph grid">
+    <div style="background-image:url(../public/food/hero-pelmeni.webp)"></div>
+    <div style="background-image:url(../public/food/mulled-wine.webp)"></div>
+    <div style="background-image:url(../public/food/salmon-steak.webp)"></div>
+    <div style="background-image:url(../public/food/meat-skillet.webp)"></div>
+    <div style="background-image:url(../public/food/cappuccino.webp)"></div>
+    <div style="background-image:url(../public/food/wing-set.webp)"></div>
+  </div><div class="warm" style="background:linear-gradient(180deg,rgba(10,28,22,.2),rgba(10,28,22,.55) 45%,rgba(10,28,22,.88))"></div></div>
+  <!-- 11–12 c: фінал -->
+  <div class="layer" id="end"></div>
+
+  <div class="scrim" id="s1" style="top:560px"></div>
+  <div class="scrim" id="s4" style="top:760px"></div>
+  <div class="txt" id="t1" style="top:760px"><div class="big">Після <i>13:00</i>…</div></div>
+  <div class="txt" id="t2" style="top:1180px"><div class="big">час для нормального обіду</div><div class="sub">не перекусу, а поїсти</div></div>
+  <div class="txt" id="t3" style="top:1180px"><div class="big">…і для вечора з&nbsp;напоями</div><div class="sub">глінтвейн • кава • коктейлі</div></div>
+  <div class="txt" id="t4" style="top:900px"><div class="big"><i>Пельменно</i> чекає</div><div class="sub">до пізнього вечора</div></div>
+  <div class="txt" id="t4b" style="top:1430px"><div class="addr pill">Ужгород · Собранецька, 146</div></div>
+  <div class="txt" id="t5" style="top:700px"><div class="logo">PELMENNO<i>bar</i><small>ДОМАШНІЙ СМАК</small></div></div>
+  <div class="txt" id="t5b" style="top:1180px"><div class="tag" style="font-size:52px">Заходь після 13:00</div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>1-Math.pow(1-clamp(x),3);
+// opacity of a window [a,b] with fade in/out f
+function win(t,a,b,fi=.25,fo=.25){if(t<a||t>b)return 0;return Math.min(fi?clamp((t-a)/fi):1,fo?clamp((b-t)/fo):1)}
+function photo(id,t,a,b,z0,z1,fi,fo,pan=0){
+  const el=$(id),o=win(t,a,b,fi,fo);el.style.opacity=o;
+  const p=clamp((t-a)/(b-a));const z=z0+(z1-z0)*p;
+  el.firstElementChild.style.transform=`scale(${z}) translateY(${pan*p}px)`;
+}
+function text(id,t,a,b,fi=.35,fo=.25,rise=40){
+  const el=$(id);const o=win(t,a,b,fi,fo);el.style.opacity=o;
+  el.style.transform=`translateY(${(1-ease((t-a)/fi))*rise}px)`;
+}
+window.render=function(t){
+  // 0–2: three quick cuts with punch-in
+  photo('a1',t,0,.72,1.18,1.04,0,0);
+  photo('a2',t,.67,1.39,1.18,1.04,0,0);
+  photo('a3',t,1.33,2.15,1.18,1.04,0,.15);
+  // 2–5: lunch, slow push-in, dissolve
+  photo('b1',t,2,3.65,1.0,1.1,0,.3);
+  photo('b2',t,3.35,5.2,1.02,1.12,.3,.25);
+  // 5–8: evening drinks
+  photo('c1',t,4.95,6.85,1.05,1.16,.25,.35,-30);
+  photo('c2',t,6.5,8.2,1.02,1.12,.35,.3);
+  // 8–11: collage, pull out
+  photo('d1',t,7.9,11.2,1.3,1.0,.3,.3);
+  // 11–12: end card
+  $('end').style.opacity=clamp((t-10.9)/.3);
+  $('s1').style.opacity=win(t,0,2.05,.15,.15);
+  $('s4').style.opacity=win(t,8.1,11.0,.4,.25);
+  text('t1',t,.12,2.0,.3,.15);
+  text('t2',t,2.25,5.0,.35,.2);
+  text('t3',t,5.2,8.0,.35,.2);
+  text('t4',t,8.3,11.0,.4,.25);
+  text('t4b',t,8.8,11.0,.4,.25,25);
+  text('t5',t,11.05,12.1,.35,0,30);
+  text('t5b',t,11.3,12.1,.3,0,20);
+};
+render(0);
+</script>
+</body>
+</html>
