@@ -135,7 +135,7 @@ const D = (() => {
     return x;
   }
   // Витрати за період. Місячні суми розподіляються по днях місяця.
-  // rep: "month" – щомісяця, "day" – кожен день, коли були продажі; обидва починаючи з дати d
+  // rep: "month" – щомісяця, "day" – кожен день, коли були продажі, "week" – так само, але без суботи й неділі; починаючи з дати d
   function spend(exp, days, by) {
     const m = new Map(), day = {}; let sum = 0;
     const set = new Set(days);
@@ -149,7 +149,7 @@ const D = (() => {
         for (const d of days) {
           if (d < e.d) continue;
           if (e.rep === "month") put(e, d, e.a / new Date(+d.slice(0, 4), +d.slice(5, 7), 0).getDate());
-          else if (by?.get(d)?.length) put(e, d, e.a);
+          else if (by?.get(d)?.length && (e.rep === "day" || toDate(d).getDay() % 6)) put(e, d, e.a);
         }
         continue;
       }
