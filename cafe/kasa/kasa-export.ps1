@@ -44,7 +44,7 @@ function Send-Panel($csv) {
     $token = Protect-Text ("$d`n$now`n" + ($groups[$d] -join "`n")) $p.key
     if ($token.Length -gt 49000) { throw "День $d завеликий для однієї клітинки." }
     $res = Invoke-WebRequest -Uri ($a.Groups[1].Value -replace '&amp;', '&') -Method Post -Body @{ ('entry.' + $m.Groups[1].Value) = $token } -UseBasicParsing -TimeoutSec 60
-    if ($res.StatusCode -ne 200 -or $res.Content -match 'FB_PUBLIC_LOAD_DATA_') { throw "Форма не прийняла день $d." }
+    if ($res.StatusCode -ne 200 -or $res.Content -match 'action="[^"]+/formResponse"') { throw "Форма не прийняла день $d." }
   }
   [IO.File]::WriteAllText($mark, (Get-Date).ToString('yyyy-MM-dd'))
   return $groups.Count
