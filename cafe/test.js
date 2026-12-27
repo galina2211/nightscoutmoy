@@ -10,5 +10,8 @@ A.deepEqual(D.unpack(JSON.parse(JSON.stringify(D.pack("2026-12-21", p.rows)))), 
 const x = D.agg(new Map([["2026-12-21", p.rows]]), ["2026-12-21"], new Map([["Лате", 20]]));
 A.equal(x.rev, 308); A.equal(x.n, 2); A.equal(x.cost, 60); A.equal(x.known, 238); A.equal(x.hours[9], 223);
 A.equal(Math.round(D.spend([{ d: "2026-12-01", a: 3100, cat: "Оренда", monthly: true }, { d: "2026-11-01", a: 9, cat: "Оренда", monthly: true }], D.range("2026-12-01", "2026-12-10")).sum), 1000);
+const by = new Map([["2026-12-30", [1]], ["2027-01-02", [1]]]), rp = [{ d: "2026-12-30", a: 3100, cat: "О", rep: "month" }, { d: "2026-12-30", a: 50, cat: "З", rep: "day" }];
+A.equal(Math.round(D.spend(rp, D.range("2026-12-20", "2027-01-03"), by).sum), 600);
+const od = D.agg(new Map([["d", [{ i: "Пиво", c: "А", q: 1, a: 50, s: 0, k: 35000 }, { i: "Чай", c: "А", q: 1, a: 50, s: 0, k: 60 }]]]), ["d"], new Map()); A.equal(od.cost, 60); A.deepEqual([...od.odd], ["Пиво"]);
 const m = D.demo("2026-12-27"); A.equal(m.rows.at(-1).d, "2026-12-26");
 const big = D.pack("x", m.rows.filter(r => r.d === "2026-12-26")); console.log("ok; демо рядків", m.rows.length, "байт/день", JSON.stringify(big).length);

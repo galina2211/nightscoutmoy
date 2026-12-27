@@ -108,11 +108,14 @@ const D = (() => {
   }
 
   function agg(byDay, days, costs) {
-    const x = { rev: 0, qty: 0, disc: 0, cost: 0, known: 0, items: new Map(), cats: new Map(), hours: Array(24).fill(0), hOrders: Array.from({ length: 24 }, () => new Set()), day: {}, orders: new Set(), guests: new Set(), noOrder: 0, noHour: 0, lines: 0 };
+    const x = { rev: 0, qty: 0, disc: 0, cost: 0, known: 0, items: new Map(), cats: new Map(), hours: Array(24).fill(0), hOrders: Array.from({ length: 24 }, () => new Set()), day: {}, orders: new Set(), guests: new Set(), odd: new Set(), noOrder: 0, noHour: 0, lines: 0 };
     for (const d of days) {
       let rev = 0; const os = new Set(); let cost = 0, known = 0, qty = 0, disc = 0;
       for (const r of byDay.get(d) || []) {
-        const unit = costs.get(r.i), k = unit != null ? unit * r.q : r.k;
+        const unit = costs.get(r.i), full = r.a + r.s;
+        // собівартість із каси, що понад удвічі більша за ціну, це помилка в рецепті (наприклад, грами замість літрів)
+        const odd = unit == null && r.k != null && full > 0 && r.k > full * 2, k = unit != null ? unit * r.q : odd ? null : r.k;
+        if (odd) x.odd.add(r.i);
         x.lines++; rev += r.a; qty += r.q; disc += r.s;
         if (k != null) { cost += k; known += r.a; }
         if (r.o) os.add(r.o); else x.noOrder++;
@@ -131,8 +134,9 @@ const D = (() => {
     x.avg = x.n ? x.rev / x.n : null;
     return x;
   }
-  // Витрати за період; місячні суми розподіляються по днях свого місяця
-  function spend(exp, days) {
+  // Витрати за період. Місячні суми розподіляються по днях місяця.
+  // rep: "month" – щомісяця, "day" – кожен день, коли були продажі; обидва починаючи з дати d
+  function spend(exp, days, by) {
     const m = new Map(), day = {}; let sum = 0;
     const set = new Set(days);
     const put = (e, d, a) => {
@@ -141,6 +145,14 @@ const D = (() => {
       const s = e.sup || "Без постачальника"; c.sup.set(s, (c.sup.get(s) || 0) + a);
     };
     for (const e of exp) {
+      if (e.rep) {
+        for (const d of days) {
+          if (d < e.d) continue;
+          if (e.rep === "month") put(e, d, e.a / new Date(+d.slice(0, 4), +d.slice(5, 7), 0).getDate());
+          else if (by?.get(d)?.length) put(e, d, e.a);
+        }
+        continue;
+      }
       if (!e.monthly) { if (set.has(e.d)) put(e, e.d, e.a); continue; }
       const dt = toDate(e.d), n = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
       for (const d of days) if (d.slice(0, 7) === e.d.slice(0, 7)) put(e, d, e.a / n);
