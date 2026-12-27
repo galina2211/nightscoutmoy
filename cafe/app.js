@@ -126,6 +126,19 @@ function drift() {
   for (const k of new Set([...w.items.keys(), ...p.items.keys()])) { const now = w.items.get(k)?.q || 0, was = p.items.get(k)?.q || 0; if (was >= 10) r.push({ i: k, now, was, c: (now - was) / was }); }
   return r.sort((a, b) => a.c - b.c);
 }
+const cashOf = x => x.paid - x.card - x.owed;
+function payBlock() {
+  if (isDemo) return "";
+  if (!cur.paid) return `<div class="c" style="margin-bottom:14px"><h2>Готівка і картка</h2><p class="s" style="margin-top:6px">За ці дні каса ще не передала спосіб оплати. Запустіть на касі Uvimknuty-avto з нового архіву.</p></div>`;
+  const l = [["Готівка", cashOf(cur), cashOf(prv), "var(--redtx)"], ["Картка", cur.card, prv.card, "var(--bar)"], ["На клієнта", cur.owed, prv.owed, "var(--car)"]].filter((x, i) => i < 2 || x[1] || x[2]);
+  return `<div class="c" style="margin-bottom:14px"><h2>Готівка і картка</h2><div style="display:flex;gap:2px;height:16px;margin:14px 0" aria-hidden="true">${l.filter(x => x[1] > 0).map(x => `<i style="flex:${x[1]} 0 0;background:${x[3]};border-radius:4px"></i>`).join("")}</div>
+  <div class="g g3" style="margin:0">${l.map(x => `<div><div class="l"><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${x[3]}"></i>${x[0]}</div><div class="v">${G(x[1])}</div><div class="s">${P(x[1] / cur.paid)} від виручки${prv.paid ? `, ${prevName().toLowerCase()} ${G(x[2])} ${delta(x[1], x[2])}` : ""}</div></div>`).join("")}</div>${cur.paid < cur.rev - 1 ? `<p class="s" style="margin-top:10px">Спосіб оплати відомий для ${P(cur.paid / cur.rev)} виручки.</p>` : ""}</div>`;
+}
+function payTable(days, a) {
+  const l = days.filter(d => a.day[d].paid).reverse(); if (isDemo || !l.length) return "";
+  const row = (n, x) => `<td>${n}</td><td>${G(cashOf(x))}</td><td>${G(x.card)}</td><td>${G(x.owed)}</td><td><b>${G(x.paid)}</b></td>`;
+  return `<div class="c" style="margin-bottom:14px"><h2>Готівка і картка по днях</h2><p class="s" style="margin:4px 0 10px">Картку звіряйте з терміналом, готівку зі скринькою. Дата за датою чека.</p><div class="scroll"><table><thead><tr><th>День</th><th>Готівка</th><th>Картка</th><th>На клієнта</th><th>Разом</th></tr></thead><tbody>${l.map(d => `<tr>${row(dm(d), a.day[d])}</tr>`).join("")}<tr>${row("<b>Разом</b>", a)}</tr></tbody></table></div></div>`;
+}
 function home() {
   const T = last14(), dd = D.agg(base.by, T, base.costs).day, gr = x => x.known - x.cost;
   const card = (id, icon, label, val, sub, a, b, fmt, series, bad, car) => `<div class="c ${car ? "car" : ""}"><div class="l">${ic(icon)}${label}</div><div class="v">${val}</div><div class="s">${sub}</div>${svg("sp" + id, label + " за 14 днів", "sp")}<div class="cmp"><span class="s">${prevName()}</span><span>${per.has && b != null ? fmt(b) + " " + delta(a, b, bad) : "немає даних"}</span></div></div>`;
@@ -141,6 +154,7 @@ function home() {
   ${card(6, "user", "Впізнані гості", N(cur.guests.size), "ім'я або телефон у чеку", cur.guests.size, prv.guests.size, N)}
   ${card(7, "menu", "Продано порцій", N(cur.qty), `різних позицій: ${N(cur.items.size)}`, cur.qty, prv.qty, N)}
   ${card(8, "finance", "Інші витрати", G(ex.sum), "оренда, зарплата, податки", ex.sum, exP.sum || null, G, 0, 1)}</div>
+  ${payBlock()}
   <div class="g gh"><div class="c"><h2>З чого склалася виручка</h2><div style="margin-top:8px">${cats.slice(0, 8).map(([c, a]) => bar(c, a, cur.rev, cats[0][1])).join("") || `<p class="s">Немає продажів.</p>`}</div></div>
   <div class="c"><h2>Де потрібна увага</h2><div style="margin-top:8px">${at.map(a => `<button class="at" data-go="${a[2]}"><b>${esc(a[0])}</b><small>${esc(a[1])}</small></button>`).join("") || `<p class="s">Відхилень не видно.</p>`}</div></div></div>`;
   chart2($("#rv"), T.map(d => dd[d].rev), T);
@@ -234,6 +248,7 @@ function finance() {
   ${costNote(cur) ? `<p class="s" style="margin-top:8px">Увага: ${costNote(cur)}, тому реальний результат менший.</p>` : ""}${cur.odd.size ? `<p class="s" style="margin-top:8px">Не враховано собівартість із каси, бо вона більш ніж удвічі вища за ціну: ${[...cur.odd].map(esc).join(", ")}. Вкажіть правильну в картці страви.</p>` : ""}</div>
   <div class="g gh"><div class="c dk"><div class="hd"><h2>Динаміка</h2>${seg("fin", S.fin, [["rev", "Доходи"], ["exp", "Витрати"], ["res", "Результат"]]).replace('class="seg"', 'class="seg" style="background:#33211d"')}</div>${svg("fd", "Динаміка по днях", "ch tall")}<p class="s" style="margin-top:8px">${span(days)}. Місячні суми розподілено по днях місяця.</p></div>
   <div class="c"><h2>Куди йдуть 100 ₴ виручки</h2><div style="margin-top:8px">${cur.rev > 0 ? c100.map(([n, a]) => `<div class="r"><span>${esc(n)}</span><b>${N(a / cur.rev * 100, 1)} ₴</b><span></span><u style="width:${a / c100[0][1] * 100}%;${n.startsWith("Залиш") ? "background:var(--redtx)" : ""}"></u></div>`).join("") : ""}</div></div></div>
+  ${payTable(days, dA)}
   <div class="c" style="margin-bottom:14px"><h2>Додати витрату</h2><p class="s" style="margin:4px 0 14px">${isDemo ? "Спершу завантажте продажі у розділі «Каса»: зараз показано демо." : "Продукти сюди не вносьте: вони вже враховані через собівартість страв."}</p>
   <form id="ef" class="f"><label>Стаття<select class="in" id="ecat">${CATS.map(c => `<option>${esc(c)}</option>`)}</select></label><label>Сума, ₴<input class="in" id="esum" inputmode="decimal" required></label><label>Дата<input class="in" id="edate" type="date" value="${D.iso(new Date())}" required></label><label>Кому<input class="in" id="esup" maxlength="60" placeholder="Необов'язково"></label><label>Як часто<select class="in" id="erep"><option value="month">Щомісяця</option><option value="day">Кожен робочий день</option><option value="week">Робочі дні, крім сб і нд</option><option value="one">Лише за цей місяць</option><option value="">Один раз</option></select></label><button class="go" ${isDemo || !db ? "disabled" : ""}>Додати</button></form><p class="msg" id="emsg" role="status"></p></div>
   ${!isDemo && mine.length ? `<div class="c"><h2>Внесені витрати</h2><div class="scroll"><table><thead><tr><th>Стаття</th><th>Дата</th><th>Сума</th><th></th></tr></thead><tbody>${mine.slice(0, 200).map(e => `<tr><td>${esc(e.cat)} <span class="s">${esc(e.sup || "")}</span></td><td>${e.rep ? ({ day: "Кожен робочий день", week: "Робочі дні, крім сб і нд" }[e.rep] || "Щомісяця") + `<br><span class="s">з ${dm(e.d)}</span>` : e.monthly ? MS[+e.d.slice(5, 7) - 1] + " " + e.d.slice(0, 4) : dm(e.d)}</td><td>${G(e.a, 2)}</td><td><button class="pill" style="background:var(--soft)" data-del="${esc(e.id)}">Видалити</button></td></tr>`).join("")}</tbody></table></div></div>` : ""}`;
@@ -323,7 +338,7 @@ async function sync(force) {
       const v = (p?.values || []).map(r => String((r || []).find(x => String(x).startsWith("K1.")) || ""));
       if (first) { first = false; if ((v[0] || "").slice(-24) !== c.sig) { from = 2; c.row = 0; c.sig = ""; continue; } v[0] = ""; }
       const got = new Map();
-      for (const t of v) if (t) try { const o = await D.open(t, c.key); if (/^\d{4}-\d\d-\d\d$/.test(o.d) && o.rows.length) { got.set(o.d, o.rows); c.last = o.at; } } catch {}
+      for (const t of v) if (t) try { const o = await D.open(t, c.key); const m = new Map(); for (const r of o.rows) { if (!m.has(r.d)) m.set(r.d, []); m.get(r.d).push(r); } for (const [d, l] of m) got.set(d, l); if (m.size) c.last = o.at; } catch {}
       for (const [d, l] of got) { await retry(() => db.doc("sales/" + d).set(D.pack(d, l))); days++; }
       const end = v.findLastIndex(Boolean);
       if (end >= 0) { c.row = from + end; c.sig = v[end].slice(-24); await retry(() => ref.set({ sheet: c.sheet, key: c.key, row: c.row, sig: c.sig, last: c.last || "" })); }

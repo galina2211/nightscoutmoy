@@ -14,5 +14,8 @@ const by = new Map([["2026-12-30", [1]], ["2027-01-02", [1]]]), rp = [{ d: "2026
 A.equal(Math.round(D.spend(rp, D.range("2026-12-20", "2027-01-03"), by).sum), 600);
 A.equal(D.spend([{ d: "2026-12-01", a: 400, cat: "З", rep: "week" }], D.range("2026-12-21", "2026-12-27"), new Map(D.range("2026-12-21", "2026-12-27").map(d => [d, [1]]))).sum, 2000);
 const od = D.agg(new Map([["d", [{ i: "Пиво", c: "А", q: 1, a: 50, s: 0, k: 35000 }, { i: "Чай", c: "А", q: 1, a: 50, s: 0, k: 60 }]]]), ["d"], new Map()); A.equal(od.cost, 60); A.deepEqual([...od.odd], ["Пиво"]);
+const pt = [["Дата", "Номер чека", "Товар", "Сума після знижки", "Гість", "Телефон", "Карткою", "На рахунок клієнта"], ["2026-12-21", 1, "Борщ", 100, "", "", "60.00", "0.00"], ["2026-12-22", 2, "Чай", 50, "", "", "0.00", "50.00"], ["2026-12-22", 3, "Чай", 50, "", "", "", ""]];
+const pg = D.guess(pt), pp = D.parse(pt, pg.head, pg.map).rows; A.equal(pg.map.amount, 3); A.equal(pg.map.card, 6); A.equal(pg.map.owed, 7); A.deepEqual(D.unpack(D.pack("2026-12-21", pp.slice(0, 1))), pp.slice(0, 1));
+const pa = D.agg(new Map([["2026-12-21", pp.slice(0, 1)], ["2026-12-22", pp.slice(1)]]), ["2026-12-21", "2026-12-22"], new Map()); A.deepEqual([pa.card, pa.owed, pa.paid, pa.rev], [60, 50, 150, 200]);
 const m = D.demo("2026-12-27"); A.equal(m.rows.at(-1).d, "2026-12-26");
 const big = D.pack("x", m.rows.filter(r => r.d === "2026-12-26")); console.log("ok; демо рядків", m.rows.length, "байт/день", JSON.stringify(big).length);

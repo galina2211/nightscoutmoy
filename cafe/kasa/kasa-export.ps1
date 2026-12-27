@@ -24,7 +24,7 @@ function Protect-Text($text, $key) {
   return 'K1.' + [Convert]::ToBase64String($body) + '.' + [Convert]::ToBase64String($h.ComputeHash($body))
 }
 
-function Send-Panel($csv) {
+function Send-Panel($csv, $full) {
   $pf = Join-Path $here 'kasa-panel.json'
   if (-not (Test-Path $pf)) { throw 'Немає файлу kasa-panel.json.' }
   $p = [IO.File]::ReadAllText($pf) | ConvertFrom-Json
@@ -36,15 +36,21 @@ function Send-Panel($csv) {
   if (-not $m.Success -or -not $a.Success) { throw 'Форма закрита або вимагає входу в Google.' }
   $mark = Join-Path $here 'kasa-sent.txt'; $from = (Get-Date).Date.AddDays(-3)
   if (Test-Path $mark) { $last = [datetime]::ParseExact([IO.File]::ReadAllText($mark).Trim(), 'yyyy-MM-dd', $null).AddDays(-2); if ($last -lt $from) { $from = $last } }
-  if ($from -lt (Get-Date).Date.AddDays(-45)) { $from = (Get-Date).Date.AddDays(-45) }
+  if ($full -or $from -lt (Get-Date).Date.AddDays(-390)) { $from = (Get-Date).Date.AddDays(-390) }
   $from = $from.ToString('yyyy-MM-dd'); $groups = [ordered]@{}
-  foreach ($l in ($csv | Select-Object -Skip 1)) { $d = $l.Substring(0, 10); if ($d -ge $from) { if (-not $groups.Contains($d)) { $groups[$d] = New-Object Collections.Generic.List[string]; $groups[$d].Add($csv[0]) }; $groups[$d].Add($l) } }
+  foreach ($l in ($csv | Select-Object -Skip 1)) { $d = $l.Substring(0, 10); if ($d -ge $from) { if (-not $groups.Contains($d)) { $groups[$d] = New-Object Collections.Generic.List[string] }; $groups[$d].Add($l) } }
   $now = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-  foreach ($d in @($groups.Keys)) {
-    $token = Protect-Text ("$d`n$now`n" + ($groups[$d] -join "`n")) $p.key
-    if ($token.Length -gt 49000) { throw "День $d завеликий для однієї клітинки." }
+  # один пакет: кілька цілих днів, до 900 рядків (Google приймає щонайменше 28 тисяч символів)
+  $packs = New-Object Collections.ArrayList; $cur = $null; $size = 0
+  foreach ($d in @($groups.Keys)) { if ($null -eq $cur -or $size + $groups[$d].Count -gt 900) { $cur = New-Object Collections.ArrayList; [void]$packs.Add($cur); $size = 0 }; [void]$cur.Add($d); $size += $groups[$d].Count }
+  $done = 0
+  foreach ($pack in $packs) {
+    $d = $pack[0]; $body = New-Object Collections.Generic.List[string]; $body.Add($csv[0]); foreach ($x in $pack) { $body.AddRange($groups[$x]) }
+    $token = Protect-Text ("$d`n$now`n" + ($body -join "`n")) $p.key
+    if ($token.Length -gt 28000) { throw "День $d завеликий для відправлення." }
     $res = Invoke-WebRequest -Uri ($a.Groups[1].Value -replace '&amp;', '&') -Method Post -Body @{ ('entry.' + $m.Groups[1].Value) = $token } -UseBasicParsing -TimeoutSec 60
     if ($res.StatusCode -ne 200 -or $res.Content -match 'action="[^"]+/formResponse"') { throw "Форма не прийняла день $d." }
+    $done += $pack.Count; if ($full) { Write-Host "  надіслано днів: $done з $($groups.Count)" }
   }
   [IO.File]::WriteAllText($mark, (Get-Date).ToString('yyyy-MM-dd'))
   return $groups.Count
@@ -255,7 +261,7 @@ function Export-XE {
   $raw = Invoke-Sql $cfg @"
 select '~'||coalesce(l.idcommodity,0)||';'||i.iddate||';'||coalesce(extract(hour from i.lastcreate)||':'||lpad(extract(minute from i.lastcreate),2,'0'),'')||';'||i.idkey||';'||$(& $n 'i.idsave')||';'||$(& $n 'i.saleamount')||';'||$(& $n 'i.invoicediscount')||';'||
  $name||';'||$group||';'||$(& $n 'l.quantity')||';'||$(& $n 'l.quantityback')||';'||$(& $n 'l.saleprice')||';'||$(& $n 'l.salepricedoc')||';'||$(& $n 'l.salepricediscount')||';'||$(& $n 'l.quantityfactor')||';'||
- $card||';'||right(trim(coalesce(d.phone,'')),4)||';'||coalesce(l.isgo,-1)||';'||iif(trim(coalesce(l.xf_reason,''))='',0,1)||';'||iif(l.idparent is null or l.idparent=l.idkey or l.idparent=0,0,1)||';'||coalesce(i.idcashjornal,0)||';'||iif(l.idkey is null,0,1)
+ $card||';'||right(trim(coalesce(d.phone,'')),4)||';'||coalesce(l.isgo,-1)||';'||iif(trim(coalesce(l.xf_reason,''))='',0,1)||';'||iif(l.idparent is null or l.idparent=l.idkey or l.idparent=0,0,1)||';'||coalesce(i.idcashjornal,0)||';'||iif(l.idkey is null,0,1)||';'||(coalesce(i.bankamount1,0)+coalesce(i.bankamount2,0))||';'||iif(coalesce(i.idcustomer,0)=0,0,1)
 from invoice03 i
  left join dealership03 l on l.idinvoice03=i.idkey
  left join commodity c on c.idkey=l.idcommodity
@@ -268,17 +274,21 @@ order by i.iddate,i.idkey,l.idkey;
   $inv = [Globalization.CultureInfo]::InvariantCulture
   $num = { param($x) [double]::Parse($x, $inv) }
   $lines = foreach ($l in $raw) {
-    $p = $l.Split(';'); if ($p.Count -ne 22) { throw "Неочікуваний рядок бази, полів: $($p.Count)" }
+    $p = $l.Split(';'); if ($p.Count -ne 24) { throw "Неочікуваний рядок бази, полів: $($p.Count)" }
     New-Object PSObject -Property @{ Id = $p[0]; D = $p[1]; H = $p[2]; R = $p[3]; Save = $p[4]; Sum = (& $num $p[5]); Pct = (& $num $p[6]); Item = $p[7]; Cat = $p[8]; Q = (& $num $p[9]); Back = (& $num $p[10])
-      P = (& $num $p[11]); Doc = (& $num $p[12]); Dis = (& $num $p[13]); F = (& $num $p[14]); G = $p[15]; T = $p[16]; Go = $p[17]; Why = $p[18]; Kid = $p[19]; Shift = $p[20]; Has = $p[21] }
+      P = (& $num $p[11]); Doc = (& $num $p[12]); Dis = (& $num $p[13]); F = (& $num $p[14]); G = $p[15]; T = $p[16]; Go = $p[17]; Why = $p[18]; Kid = $p[19]; Shift = $p[20]; Has = $p[21]; Bank = (& $num $p[22]); Cust = $p[23] }
   }
   $sums = @{}; $stat = @{}; $shiftOf = @{}
   foreach ($l in $lines) { $sums[$l.R] = $l.Sum; $stat[$l.R] = $l.Save; $shiftOf[$l.R] = $l.Shift }
+  # оплата чека: карткою стільки, скільки провів термінал; решта чека на клієнта або готівка
+  $pay = @{}
+  foreach ($l in $lines) { if (-not $pay.ContainsKey($l.R)) { $b = [Math]::Max(0.0, [Math]::Min($l.Bank, $l.Sum)); $o = 0.0; if ($l.Cust -eq '1') { $o = $l.Sum - $b }; $pay[$l.R] = @($b, $o) } }
   $report = @()
 
   # які статуси чеків каса вважає продажем: сума чеків зміни має дорівнювати готівці + картці
   $cash = @{}
-  foreach ($x in (Invoke-Sql $cfg "select '~'||idkey||';'||(coalesce(amountsale,0)+coalesce(amountcreditcard,0))||';'||coalesce(amountnopay,0) from cashjornal where iddateopen>=current_date-$Days;")) { $p = $x.Split(';'); $cash[$p[0]] = @((& $num $p[1]), (& $num $p[2])) }
+  $drawer = @{}
+  foreach ($x in (Invoke-Sql $cfg "select '~'||idkey||';'||(coalesce(amountsale,0)+coalesce(amountcreditcard,0))||';'||coalesce(amountnopay,0)||';'||coalesce(amountcreditcard,0)||';'||coalesce(amountsale,0) from cashjornal where iddateopen>=current_date-$Days;")) { $p = $x.Split(';'); $cash[$p[0]] = @((& $num $p[1]), (& $num $p[2])); $drawer[$p[0]] = @((& $num $p[3]), (& $num $p[4])) }
   $good = @('-1', '1'); $bestSet = -1; $script:shiftText = ''
   foreach ($set in @(@('-1', '1'), @('-1', '1', '2'), @('-1', '1', '0'), @('-1', '1', '2', '0'))) {
     $acc = @{}; foreach ($x in $sums.Keys) { if ($set -contains $stat[$x]) { $acc[$shiftOf[$x]] = [double]$acc[$shiftOf[$x]] + $sums[$x] } }
@@ -287,6 +297,11 @@ order by i.iddate,i.idkey,l.idkey;
     $report += "статуси $($set -join ','): змін $cnt, збіглося з готівка+картка $h1, ще й без оплати $h2"
     $h = [Math]::Max($h1, $h2); if ($h -gt $bestSet) { $bestSet = $h; $good = $set; $script:shiftText = "$h з $cnt" }
   }
+  # звірка оплат: картка і готівка за чеками зміни проти самої зміни
+  $pc = @{}; $pg = @{}; $n0 = 0; $n1 = 0
+  foreach ($x in $sums.Keys) { if ($good -contains $stat[$x]) { $s = $shiftOf[$x]; $pc[$s] = [double]$pc[$s] + $pay[$x][0]; $pg[$s] = [double]$pg[$s] + $sums[$x] - $pay[$x][0] - $pay[$x][1] } }
+  foreach ($x in $drawer.Keys) { if ($pc.ContainsKey($x)) { $n0++; if ([Math]::Abs($pc[$x] - $drawer[$x][0]) -le 1 -and [Math]::Abs($pg[$x] - $drawer[$x][1]) -le 1) { $n1++ } } }
+  $script:payText = "$n1 з $n0"; $report += "картка і готівка: змін збіглося $n1 з $n0"
   $all = $lines; $save = @{}; foreach ($l in $all) { $save[$l.Save] = 1 + $save[$l.Save] }
   $lines = @($lines | Where-Object { $good -contains $_.Save })
   $open = 0.0; foreach ($x in $sums.Keys) { if ($good -notcontains $stat[$x]) { $open += $sums[$x] } }
@@ -358,19 +373,22 @@ order by i.iddate,i.idkey,l.idkey;
   }
 
   $script:csvRows = New-Object Collections.Generic.List[string]
-  $script:byDay = [ordered]@{}; $script:total = 0.0; $backs = 0.0; $check = @{}; $seen = @{}
+  $script:byDay = [ordered]@{}; $script:total = 0.0; $backs = 0.0; $check = @{}; $seen = @{}; $run = @{}; $script:payDay = [ordered]@{}
   foreach ($l in $lines) {
     $a = (& $f $l) * $fix[$l.R]; $q = $l.Q; $full = $l.P * $l.Q
-    if ($l.Back -gt 0 -and $q -gt 0) { $k = [Math]::Max(0, ($q - $l.Back) / $q); $backs += $a * (1 - $k); $a *= $k; $full *= $k; $q *= $k }
+    if ($l.Back -gt 0 -and $q -gt 0) { $k = [Math]::Max(0.0, ($q - $l.Back) / $q); $backs += $a * (1 - $k); $a *= $k; $full *= $k; $q *= $k }
     if (-not $seen[$l.R]) { $seen[$l.R] = 1; $check[$l.D] = [double]$check[$l.D] + $l.Sum }
     if ($q -eq 0 -or $l.Sum -eq 0) { continue }
     $u = Cost $l.Id 0; $cost = ''; if ($null -ne $u -and $u -gt 0) { $cost = ($u * $q).ToString('0.00', $inv) }
     $a = [Math]::Round($a, 2); $script:total += $a; $script:byDay[$l.D] = [double]$script:byDay[$l.D] + $a
-    $script:csvRows.Add((@($l.D, $l.H, $l.R, $l.Item, $l.Cat, $q.ToString('0.###', $inv), $a.ToString('0.00', $inv), ([Math]::Max(0, $full - $a)).ToString('0.00', $inv), $cost, $l.G, $l.T) -join ';'))
+    # частка картки і клієнта в рядку: наростаючим підсумком, щоб сума по чеку була точною
+    $was = [double]$run[$l.R]; $run[$l.R] = $was + $a; $part = foreach ($m in $pay[$l.R]) { [Math]::Round($m * [Math]::Min(1.0, $run[$l.R] / $l.Sum), 2) - [Math]::Round($m * [Math]::Min(1.0, $was / $l.Sum), 2) }
+    if (-not $script:payDay.Contains($l.D)) { $script:payDay[$l.D] = @(0.0, 0.0) }; $script:payDay[$l.D] = @(($script:payDay[$l.D][0] + $part[0]), ($script:payDay[$l.D][1] + $part[1]))
+    $script:csvRows.Add((@($l.D, $l.H, $l.R, $l.Item, $l.Cat, $q.ToString('0.###', $inv), $a.ToString('0.00', $inv), ([Math]::Max(0.0, $full - $a)).ToString('0.00', $inv), $cost, $l.G, $l.T, $part[0].ToString('0.00', $inv), $part[1].ToString('0.00', $inv)) -join ';'))
   }
 
   # контроль: лише підсумки, без страв і гостей
-  $t = @("версія 5; днів: $Days; чеків: $($sums.Count); рядків: $($lines.Count); формула: $best; пропущено: $($applied -join ', '); статуси: $($good -join ','); змін збіглося: $($script:shiftText); повернення: $([Math]::Round($backs, 2)); підігнано: $([Math]::Round($moved, 2)); без страв: $([Math]::Round($bare, 2)); не враховано чеків на: $([Math]::Round($open, 2))") + $report
+  $t = @("версія 7; днів: $Days; чеків: $($sums.Count); рядків: $($lines.Count); формула: $best; пропущено: $($applied -join ', '); статуси: $($good -join ','); змін збіглося: $($script:shiftText); повернення: $([Math]::Round($backs, 2)); підігнано: $([Math]::Round($moved, 2)); без страв: $([Math]::Round($bare, 2)); не враховано чеків на: $([Math]::Round($open, 2))") + $report
   $t += 'IDSAVE (рядків): ' + (($save.Keys | ForEach-Object { "$_=$($save[$_])" }) -join ', ')
   $with = @($lines | Where-Object { $null -ne $memo[$_.Id] }).Count; $t += "рядків із собівартістю: $with"
   $t += 'дата; у файлі; за сумами чеків'
@@ -404,21 +422,25 @@ catch { Write-Host 'Собівартість з техкарт прочитат�
 
 }
 $csv = New-Object Collections.Generic.List[string]
-$csv.Add('Дата;Час;Номер чека;Товар;Категорія;Кількість;Сума після знижки;Знижка;Собівартість;Гість;Телефон')
+$csv.Add('Дата;Час;Номер чека;Товар;Категорія;Кількість;Сума після знижки;Знижка;Собівартість;Гість;Телефон;Карткою;На рахунок клієнта')
 if ($isXE) { $csv.AddRange($csvRows); $rows = $csvRows } else {
 $total = 0.0; $byDay = [ordered]@{}
 foreach ($l in $rows) {
   $p = $l.Split(';'); if ($p.Count -ne 11) { Fail "Неочікуваний рядок бази: $l" }
   $k = ''; if ($unit.ContainsKey($p[0])) { $k = ($unit[$p[0]] * [double]::Parse($p[6], $inv)).ToString('0.00', $inv) }
   $a = [double]::Parse($p[7], $inv); $total += $a; $byDay[$p[1]] = [double]$byDay[$p[1]] + $a
-  $csv.Add(($p[1..8] + $k + $p[9..10]) -join ';')
+  $csv.Add(($p[1..8] + $k + $p[9..10] + '' + '') -join ';')
 }
 }
 if ($Auto -or $Setup) {
-  try { $sent = Send-Panel $csv; Write-Log "надіслано днів: $sent" } catch { Fail "Не вдалося надіслати в панель: $_" }
+  try { $sent = Send-Panel $csv ([bool]$Setup); Write-Log "надіслано днів: $sent" } catch { Fail "Не вдалося надіслати в панель: $_" }
   if ($Setup) {
     try { Install-Daily } catch { Fail "Дані надіслано, але автозапуск не ввімкнувся: $_" }
     Write-Host ''; Write-Host "Готово: надіслано днів: $sent. Щодня о 00:00 каса надсилатиме продажі сама." -ForegroundColor Green
+    if ($isXE) {
+      Write-Host "Картка і готівка: змін збіглося $payText. Останні дні:"
+      foreach ($d in @($byDay.Keys | Select-Object -Last 5)) { $x = $payDay[$d]; Write-Host ("  {0}   готівка {1:N2}   картка {2:N2}   на клієнта {3:N2}" -f $d, ($byDay[$d] - $x[0] - $x[1]), $x[0], $x[1]) }
+    }
   }
   exit 0
 }

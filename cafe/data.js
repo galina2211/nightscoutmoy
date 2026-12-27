@@ -1,6 +1,6 @@
 "use strict";
 /* Чиста логіка: розбір вивантажень каси, агрегація, демо-дані. Без DOM.
-   Рядок продажу: {d:'РРРР-ММ-ДД', h:година|null, o:чек|null, i:товар, c:категорія, q, a:сума після знижки, s:знижка, k:собівартість рядка|null, g:гість|null, p:4 цифри тел.} */
+   Рядок продажу: {d:'РРРР-ММ-ДД', h:година|null, o:чек|null, i:товар, c:категорія, q, a:сума після знижки, s:знижка, k:собівартість рядка|null, g:гість|null, p:4 цифри тел., b:карткою, w:на клієнта; b і w є, лише якщо каса їх передала} */
 const D = (() => {
   const pad = n => String(n).padStart(2, "0");
   const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -54,6 +54,8 @@ const D = (() => {
     ["cost", "Собівартість рядка", /собів|себест|cost/i],
     ["guest", "Гість", /гіст|гост|клієнт|клиент|customer|client|guest/i],
     ["phone", "Телефон гостя", /телеф|phone|моб/i],
+    ["card", "Оплачено карткою, ₴", /^(карткою|безготів|card)/i],
+    ["owed", "Записано на клієнта, ₴", /^на рахунок/i],
   ];
   function guess(rows) {
     let best = { head: 0, map: {}, n: -1 };
@@ -92,6 +94,7 @@ const D = (() => {
       if (a == null) { bad.amount++; continue; }
       const tel = txt(r, "phone").replace(/\D/g, "").slice(-4);
       out.push({ d: w.d, h: w.h, o: order, i: txt(r, "item").slice(0, 120) || "Без назви", c: txt(r, "cat").slice(0, 80) || "Без категорії", q, a, s: Math.abs(s || 0), k: map.cost == null ? null : num(at(r, "cost")), g: txt(r, "guest").slice(0, 80) || (tel ? "Гість" : null), p: tel });
+      const card = map.card == null ? null : num(at(r, "card")); if (card != null) Object.assign(out.at(-1), { b: card, w: num(at(r, "owed")) || 0 });
     }
     return { rows: out, bad };
   }
@@ -99,23 +102,24 @@ const D = (() => {
   // Стисле зберігання: один документ на день
   function pack(d, rows) {
     const t = [], ix = new Map(), id = s => { if (s == null) return -1; if (!ix.has(s)) { ix.set(s, t.length); t.push(s); } return ix.get(s); };
-    const l = rows.map(r => [r.h ?? -1, id(r.o), id(r.i), id(r.c), r.q, r.a, r.s, r.k, id(r.g), id(r.p || null)]);
+    const l = rows.map(r => [r.h ?? -1, id(r.o), id(r.i), id(r.c), r.q, r.a, r.s, r.k, id(r.g), id(r.p || null), ...(r.b == null ? [] : [r.b, r.w])]);
     return { d, t, l: JSON.stringify(l) };
   }
   function unpack(x) {
     const s = i => i < 0 ? null : x.t[i];
-    return JSON.parse(x.l).map(l => ({ d: x.d, h: l[0] < 0 ? null : l[0], o: s(l[1]), i: s(l[2]), c: s(l[3]), q: l[4], a: l[5], s: l[6], k: l[7], g: s(l[8]), p: s(l[9]) || "" }));
+    return JSON.parse(x.l).map(l => ({ d: x.d, h: l[0] < 0 ? null : l[0], o: s(l[1]), i: s(l[2]), c: s(l[3]), q: l[4], a: l[5], s: l[6], k: l[7], g: s(l[8]), p: s(l[9]) || "", ...(l.length > 10 ? { b: l[10], w: l[11] } : {}) }));
   }
 
   function agg(byDay, days, costs) {
-    const x = { rev: 0, qty: 0, disc: 0, cost: 0, known: 0, items: new Map(), cats: new Map(), hours: Array(24).fill(0), hOrders: Array.from({ length: 24 }, () => new Set()), day: {}, orders: new Set(), guests: new Set(), odd: new Set(), noOrder: 0, noHour: 0, lines: 0 };
+    const x = { rev: 0, qty: 0, disc: 0, cost: 0, known: 0, items: new Map(), cats: new Map(), hours: Array(24).fill(0), hOrders: Array.from({ length: 24 }, () => new Set()), day: {}, orders: new Set(), guests: new Set(), odd: new Set(), card: 0, owed: 0, paid: 0, noOrder: 0, noHour: 0, lines: 0 };
     for (const d of days) {
-      let rev = 0; const os = new Set(); let cost = 0, known = 0, qty = 0, disc = 0;
+      let rev = 0; const os = new Set(); let cost = 0, known = 0, qty = 0, disc = 0, card = 0, owed = 0, paid = 0;
       for (const r of byDay.get(d) || []) {
         const unit = costs.get(r.i), full = r.a + r.s;
         // собівартість із каси, що понад удвічі більша за ціну, це помилка в рецепті (наприклад, грами замість літрів)
         const odd = unit == null && r.k != null && full > 0 && r.k > full * 2, k = unit != null ? unit * r.q : odd ? null : r.k;
         if (odd) x.odd.add(r.i);
+        if (r.b != null) { card += r.b; owed += r.w; paid += r.a; }
         x.lines++; rev += r.a; qty += r.q; disc += r.s;
         if (k != null) { cost += k; known += r.a; }
         if (r.o) os.add(r.o); else x.noOrder++;
@@ -127,8 +131,8 @@ const D = (() => {
         x.cats.set(r.c, (x.cats.get(r.c) || 0) + r.a);
       }
       for (const o of os) x.orders.add(d + o);
-      x.rev += rev; x.qty += qty; x.disc += disc; x.cost += cost; x.known += known;
-      x.day[d] = { rev, orders: os.size, qty, disc, cost, known };
+      x.rev += rev; x.qty += qty; x.disc += disc; x.cost += cost; x.known += known; x.card += card; x.owed += owed; x.paid += paid;
+      x.day[d] = { rev, orders: os.size, qty, disc, cost, known, card, owed, paid };
     }
     x.n = x.noOrder ? null : x.orders.size;
     x.avg = x.n ? x.rev / x.n : null;
@@ -196,7 +200,7 @@ const D = (() => {
     const zip = await c.decrypt({ name: "AES-CBC", iv: b.slice(0, 16) }, ak, b.slice(16));
     const text = await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
     const [d, at, ...l] = text.split("\n"), t = l.map(x => x.split(";")), g = guess(t);
-    return { d, at, rows: parse(t, g.head, g.map, d).rows.filter(r => r.d === d) };
+    return { d, at, rows: parse(t, g.head, g.map, d).rows };
   }
   return { open, iso, toDate, add, diff, range, num, when, FIELDS, guess, parse, pack, unpack, agg, spend, demo };
 })();
