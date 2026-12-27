@@ -110,8 +110,8 @@ else {
   if ($pw.Length -eq 0) { $pw = ConvertTo-SecureString 'masterkey' -AsPlainText -Force }
   $cfg.Password = $pw
 }
-# перше вивантаження: вся історія за рік, далі місяць, автоматичне: 3 дні
-if (-not $Days) { if ($Auto) { $Days = 3 } elseif (-not (Get-ChildItem $here -Filter 'prodazhi_*.csv')) { $Days = 390 } else { $Days = 31 } }
+# вручну: усі продажі за рік, автоматично: 3 дні
+if (-not $Days) { if ($Auto) { $Days = 3 } else { $Days = 390 } }
 
 $clean = { param($f, $n) "replace(replace(replace(cast(coalesce($f,'') as varchar($n)),';',','),ascii_char(13),' '),ascii_char(10),' ')" }
 $item = & $clean 'a.name' 50
@@ -195,9 +195,9 @@ function Export-XE {
   $raw = Invoke-Sql $cfg @"
 select '~'||coalesce(l.idcommodity,0)||';'||i.iddate||';'||coalesce(extract(hour from i.lastcreate)||':'||lpad(extract(minute from i.lastcreate),2,'0'),'')||';'||i.idkey||';'||$(& $n 'i.idsave')||';'||$(& $n 'i.saleamount')||';'||$(& $n 'i.invoicediscount')||';'||
  $name||';'||$group||';'||$(& $n 'l.quantity')||';'||$(& $n 'l.quantityback')||';'||$(& $n 'l.saleprice')||';'||$(& $n 'l.salepricedoc')||';'||$(& $n 'l.salepricediscount')||';'||$(& $n 'l.quantityfactor')||';'||
- $card||';'||right(trim(coalesce(d.phone,'')),4)
+ $card||';'||right(trim(coalesce(d.phone,'')),4)||';'||coalesce(l.isgo,-1)||';'||iif(trim(coalesce(l.xf_reason,''))='',0,1)||';'||iif(l.idparent is null or l.idparent=l.idkey or l.idparent=0,0,1)||';'||coalesce(i.idcashjornal,0)||';'||iif(l.idkey is null,0,1)
 from invoice03 i
- join dealership03 l on l.idinvoice03=i.idkey
+ left join dealership03 l on l.idinvoice03=i.idkey
  left join commodity c on c.idkey=l.idcommodity
  left join commoditytree t on t.idkey=c.idcommoditytree
  left join discountcard d on d.idkey=i.iddiscountcard
@@ -208,33 +208,72 @@ order by i.iddate,i.idkey,l.idkey;
   $inv = [Globalization.CultureInfo]::InvariantCulture
   $num = { param($x) [double]::Parse($x, $inv) }
   $lines = foreach ($l in $raw) {
-    $p = $l.Split(';'); if ($p.Count -ne 17) { throw "Неочікуваний рядок бази, полів: $($p.Count)" }
+    $p = $l.Split(';'); if ($p.Count -ne 22) { throw "Неочікуваний рядок бази, полів: $($p.Count)" }
     New-Object PSObject -Property @{ Id = $p[0]; D = $p[1]; H = $p[2]; R = $p[3]; Save = $p[4]; Sum = (& $num $p[5]); Pct = (& $num $p[6]); Item = $p[7]; Cat = $p[8]; Q = (& $num $p[9]); Back = (& $num $p[10])
-      P = (& $num $p[11]); Doc = (& $num $p[12]); Dis = (& $num $p[13]); F = (& $num $p[14]); G = $p[15]; T = $p[16] }
+      P = (& $num $p[11]); Doc = (& $num $p[12]); Dis = (& $num $p[13]); F = (& $num $p[14]); G = $p[15]; T = $p[16]; Go = $p[17]; Why = $p[18]; Kid = $p[19]; Shift = $p[20]; Has = $p[21] }
   }
-  # незбережені (ще відкриті) чеки не рахуємо, якщо в базі є збережені
-  $save = @{}; foreach ($l in $lines) { $save[$l.Save] = 1 + $save[$l.Save] }
-  $all = $lines; if ($save.ContainsKey('1')) { $lines = @($lines | Where-Object { $_.Save -eq '1' }) }
-  # яка ціна є підсумковою: формула має давати суму чека, яку записала сама каса
+  $sums = @{}; $stat = @{}; $shiftOf = @{}
+  foreach ($l in $lines) { $sums[$l.R] = $l.Sum; $stat[$l.R] = $l.Save; $shiftOf[$l.R] = $l.Shift }
+  $report = @()
+
+  # які статуси чеків каса вважає продажем: сума чеків зміни має дорівнювати готівці + картці
+  $cash = @{}
+  foreach ($x in (Invoke-Sql $cfg "select '~'||idkey||';'||(coalesce(amountsale,0)+coalesce(amountcreditcard,0))||';'||coalesce(amountnopay,0) from cashjornal where iddateopen>=current_date-$Days;")) { $p = $x.Split(';'); $cash[$p[0]] = @((& $num $p[1]), (& $num $p[2])) }
+  $good = @('-1', '1'); $bestSet = -1; $script:shiftText = ''
+  foreach ($set in @(@('-1', '1'), @('-1', '1', '2'), @('-1', '1', '0'), @('-1', '1', '2', '0'))) {
+    $acc = @{}; foreach ($x in $sums.Keys) { if ($set -contains $stat[$x]) { $acc[$shiftOf[$x]] = [double]$acc[$shiftOf[$x]] + $sums[$x] } }
+    $h1 = 0; $h2 = 0; $cnt = 0
+    foreach ($x in $cash.Keys) { if ($acc.ContainsKey($x)) { $cnt++; if ([Math]::Abs($acc[$x] - $cash[$x][0]) -le 1) { $h1++ }; if ([Math]::Abs($acc[$x] - $cash[$x][0] - $cash[$x][1]) -le 1) { $h2++ } } }
+    $report += "статуси $($set -join ','): змін $cnt, збіглося з готівка+картка $h1, ще й без оплати $h2"
+    $h = [Math]::Max($h1, $h2); if ($h -gt $bestSet) { $bestSet = $h; $good = $set; $script:shiftText = "$h з $cnt" }
+  }
+  $all = $lines; $save = @{}; foreach ($l in $all) { $save[$l.Save] = 1 + $save[$l.Save] }
+  $lines = @($lines | Where-Object { $good -contains $_.Save })
+  $open = 0.0; foreach ($x in $sums.Keys) { if ($good -notcontains $stat[$x]) { $open += $sums[$x] } }
+
+  # яка ціна є підсумковою і які рядки скасовані: сума рядків має давати суму чека, яку записала сама каса
   $formulas = [ordered]@{
     'ціна документа' = { param($l) $l.Doc * $l.Q }
     'ціна продажу' = { param($l) $l.P * $l.Q }
     'ціна продажу мінус % чека' = { param($l) $l.P * $l.Q * (1 - $l.Pct / 100) }
     'ціна документа мінус % чека' = { param($l) $l.Doc * $l.Q * (1 - $l.Pct / 100) }
-    'ціна зі знижкою' = { param($l) $l.Dis * $l.Q }
-    'ціна мінус знижка' = { param($l) ($l.P - $l.Dis) * $l.Q }
     'ціна мінус % рядка' = { param($l) $l.P * $l.Q * (1 - $l.Dis / 100) }
   }
-  $sums = @{}; foreach ($l in $lines) { $sums[$l.R] = $l.Sum }
-  $best = $null; $bestHit = -1; $report = @()
-  foreach ($k in $formulas.Keys) {
-    $f = $formulas[$k]; $acc = @{}
-    foreach ($l in $lines) { $acc[$l.R] = [double]$acc[$l.R] + (& $f $l) }
-    $hit = 0; foreach ($x in $sums.Keys) { if ([Math]::Abs($acc[$x] - $sums[$x]) -le 0.99) { $hit++ } }
-    $report += "$k`: збіглося $hit з $($sums.Count) чеків"
-    if ($hit -gt $bestHit) { $best = $k; $bestHit = $hit }
+  function Hits($f, $set) {
+    $acc = @{}; $need = @{}
+    foreach ($l in $lines) { if ($l.Has -eq '1') { $need[$l.R] = 1 } }
+    foreach ($l in $set) { $acc[$l.R] = [double]$acc[$l.R] + (& $f $l) }
+    $hit = 0; foreach ($x in $need.Keys) { if ([Math]::Abs([double]$acc[$x] - $sums[$x]) -le 0.99) { $hit++ } }
+    return @($hit, $need.Count)
   }
-  $script:quality = $bestHit / $sums.Count; $f = $formulas[$best]
+  $use = @($lines | Where-Object { $_.Has -eq '1' }); $best = 'ціна документа'
+  $x = Hits $formulas[$best] $use; $bestHit = $x[0]; $of = [Math]::Max(1, $x[1]); $report += "усі рядки: збіглося $bestHit з $of чеків"
+  $drops = [ordered]@{ 'без ISGO=2' = { $_.Go -ne '2' }; 'без рядків із причиною' = { $_.Why -eq '0' }; 'без ISGO=0' = { $_.Go -ne '0' }; 'без дочірніх' = { $_.Kid -eq '0' } }
+  $applied = @()
+  foreach ($k in $drops.Keys) {
+    $try = @($use | Where-Object $drops[$k]); $x = Hits $formulas[$best] $try
+    $report += "$k`: рядків $($use.Count - $try.Count), збіглося $($x[0]) з $of"
+    if ($x[0] -gt $bestHit) { $use = $try; $bestHit = $x[0]; $applied += $k }
+  }
+  foreach ($k in $formulas.Keys) {
+    $x = Hits $formulas[$k] $use; $report += "$k`: збіглося $($x[0]) з $of"
+    if ($x[0] -gt $bestHit) { $best = $k; $bestHit = $x[0] }
+  }
+  $script:quality = $bestHit / $of; $f = $formulas[$best]
+  # у решті чеків підганяємо рядки під суму чека, щоб виручка дорівнювала касовій
+  $acc = @{}; foreach ($l in $use) { $acc[$l.R] = [double]$acc[$l.R] + (& $f $l) }
+  $fix = @{}; $moved = 0.0; $bare = 0.0; $seen = @{}
+  foreach ($l in $lines) {
+    if ($seen[$l.R]) { continue }; $seen[$l.R] = 1; $got = [double]$acc[$l.R]
+    if ($got -gt 0) { $fix[$l.R] = 1.0; if ([Math]::Abs($got - $l.Sum) -ge 0.005) { $fix[$l.R] = $l.Sum / $got; $moved += [Math]::Abs($got - $l.Sum) } }
+    elseif ($l.Sum -gt 0) {
+      $bare += $l.Sum
+      $use += New-Object PSObject -Property @{ Id = '0'; D = $l.D; H = $l.H; R = $l.R; Sum = $l.Sum; Item = 'Чек без переліку страв'; Cat = ''; Q = 1.0; Back = 0.0; P = $l.Sum; Doc = $l.Sum; Dis = 0.0; Pct = 0.0; G = $l.G; T = $l.T }
+      $fix[$l.R] = 1.0
+    }
+  }
+  $use = @($use | Sort-Object D, { [int64]$_.R })
+  $lines = $use
 
   # собівартість: техкарта, далі склад комплекту, далі закупівельна ціна; якщо чогось бракує, порожньо
   $buy = @{}; $recipe = @{}; $parts = @{}
@@ -261,24 +300,26 @@ order by i.iddate,i.idkey,l.idkey;
   $script:csvRows = New-Object Collections.Generic.List[string]
   $script:byDay = [ordered]@{}; $script:total = 0.0; $backs = 0.0; $check = @{}; $seen = @{}
   foreach ($l in $lines) {
-    $a = & $f $l; $q = $l.Q; $full = $l.P * $l.Q
+    $a = (& $f $l) * $fix[$l.R]; $q = $l.Q; $full = $l.P * $l.Q
     if ($l.Back -gt 0 -and $q -gt 0) { $k = [Math]::Max(0, ($q - $l.Back) / $q); $backs += $a * (1 - $k); $a *= $k; $full *= $k; $q *= $k }
     if (-not $seen[$l.R]) { $seen[$l.R] = 1; $check[$l.D] = [double]$check[$l.D] + $l.Sum }
-    if ($q -eq 0) { continue }
+    if ($q -eq 0 -or $l.Sum -eq 0) { continue }
     $u = Cost $l.Id 0; $cost = ''; if ($null -ne $u -and $u -gt 0) { $cost = ($u * $q).ToString('0.00', $inv) }
     $a = [Math]::Round($a, 2); $script:total += $a; $script:byDay[$l.D] = [double]$script:byDay[$l.D] + $a
     $script:csvRows.Add((@($l.D, $l.H, $l.R, $l.Item, $l.Cat, $q.ToString('0.###', $inv), $a.ToString('0.00', $inv), ([Math]::Max(0, $full - $a)).ToString('0.00', $inv), $cost, $l.G, $l.T) -join ';'))
   }
 
   # контроль: лише підсумки, без страв і гостей
-  $t = @("версія 4; днів: $Days; чеків: $($sums.Count); рядків: $($lines.Count); формула: $best; повернення: $([Math]::Round($backs, 2))") + $report
+  $t = @("версія 5; днів: $Days; чеків: $($sums.Count); рядків: $($lines.Count); формула: $best; пропущено: $($applied -join ', '); статуси: $($good -join ','); змін збіглося: $($script:shiftText); повернення: $([Math]::Round($backs, 2)); підігнано: $([Math]::Round($moved, 2)); без страв: $([Math]::Round($bare, 2)); не враховано чеків на: $([Math]::Round($open, 2))") + $report
   $t += 'IDSAVE (рядків): ' + (($save.Keys | ForEach-Object { "$_=$($save[$_])" }) -join ', ')
   $with = @($lines | Where-Object { $null -ne $memo[$_.Id] }).Count; $t += "рядків із собівартістю: $with"
   $t += 'дата; у файлі; за сумами чеків'
   foreach ($d in @($script:byDay.Keys | Select-Object -Last 14)) { $t += "$d; $([Math]::Round($script:byDay[$d], 2)); $([Math]::Round($check[$d], 2))" }
   try {
-    $t += 'зміна відкрита; закрита; продажі; повернення; картка; ISCLOSED'
-    $t += Invoke-Sql $cfg "select first 14 '~'||coalesce(iddateopen,'')||'; '||coalesce(iddateclose,'')||'; '||coalesce(amountsale,0)||'; '||coalesce(amountback,0)||'; '||coalesce(amountcreditcard,0)||'; '||coalesce(isclosed,0) from cashjornal order by idkey desc;"
+    $t += 'зміна: відкрита; закрита; готівка; картка; без оплати; фіск. готівка; фіск. картка; фіск.2 готівка; фіск.2 картка; чеки -1; чеки 0; чеки 2'
+    $t += Invoke-Sql $cfg "select first 21 '~'||coalesce(c.iddateopen,'')||'; '||coalesce(c.iddateclose,'')||'; '||coalesce(c.amountsale,0)||'; '||coalesce(c.amountcreditcard,0)||'; '||coalesce(c.amountnopay,0)||'; '||coalesce(c.amountfiscalsale,0)||'; '||coalesce(c.amountfiscalcredit,0)||'; '||coalesce(c.amountfiscalsale2,0)||'; '||coalesce(c.amountfiscalcredit2,0)||'; '||(select coalesce(sum(i.saleamount),0) from invoice03 i where i.idcashjornal=c.idkey and i.idsave=-1)||'; '||(select coalesce(sum(i.saleamount),0) from invoice03 i where i.idcashjornal=c.idkey and i.idsave=0)||'; '||(select coalesce(sum(i.saleamount),0) from invoice03 i where i.idcashjornal=c.idkey and i.idsave=2) from cashjornal c order by c.idkey desc;"
+    $t += 'оплата по днях: дата; сума чеків; AMOUNTPAY; PAY1; PAY2; BANK1; BANK2; AVANS; чеків з вибраною карткою на суму; чеків на клієнта на суму'
+    $t += Invoke-Sql $cfg "select first 14 '~'||iddate||'; '||coalesce(sum(saleamount),0)||'; '||coalesce(sum(amountpay),0)||'; '||coalesce(sum(amountpay1),0)||'; '||coalesce(sum(amountpay2),0)||'; '||coalesce(sum(bankamount1),0)||'; '||coalesce(sum(bankamount2),0)||'; '||coalesce(sum(amountavans),0)||'; '||coalesce(sum(iif(trim(coalesce(idcreditcard,''))='',0,saleamount)),0)||'; '||coalesce(sum(iif(idcustomer is null,0,saleamount)),0) from invoice03 where idsave=-1 group by iddate order by iddate desc;"
     $t += 'статуси чеків: IDSAVE; IDFINISH; ISZPRINT; кількість; сума'
     $t += Invoke-Sql $cfg "select '~'||coalesce(idsave,-1)||'; '||coalesce(idfinish,-1)||'; '||coalesce(iszprint,-1)||'; '||count(*)||'; '||coalesce(sum(saleamount),0) from invoice03 where iddate>=current_date-$Days group by idsave,idfinish,iszprint;"
     $t += 'ISGO рядків: значення; кількість'
@@ -320,6 +361,7 @@ Write-Host ''
 Write-Host ("Готово: {0} рядків, виручка {1:N2} грн" -f $rows.Count, $total) -ForegroundColor Green
 Write-Host 'Останні дні (звірте зі Z-звітом):'
 foreach ($d in @($byDay.Keys | Select-Object -Last 5)) { Write-Host ("  {0}   {1:N2}" -f $d, $byDay[$d]) }
-if ($quality -lt 0.95) { Write-Host ("Увага: сума збіглася лише у {0:P0} чеків. Надішліть Claude файл kontrol.txt." -f $quality) -ForegroundColor Yellow }
+if ($isXE) { Write-Host "Зміни, що збіглися з готівкою та карткою: $shiftText" }
+if ($quality -lt 0.95) { Write-Host ("Увага: страви збіглися лише у {0:P0} чеків. Надішліть Claude файл kontrol.txt." -f $quality) -ForegroundColor Yellow }
 Write-Host "Файл: $file"
 if (-not $Auto) { try { Start-Process explorer.exe "/select,`"$file`"" } catch {} }
