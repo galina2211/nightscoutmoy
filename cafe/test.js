@@ -1,0 +1,14 @@
+// node test.js
+const D = require("./data.js"), A = require("assert");
+A.equal(D.num("1 234,50 ₴"), 1234.5); A.equal(D.num("1,234.50"), 1234.5); A.equal(D.num("1.234,50"), 1234.5); A.equal(D.num("2,000"), 2); A.equal(D.num("-75,00 грн."), -75); A.equal(D.num(""), null);
+A.deepEqual(D.when("21.12.2026 09:15:02"), { d: "2026-12-21", h: 9 }); A.deepEqual(D.when("2026-12-21T23:59"), { d: "2026-12-21", h: 23 }); A.deepEqual(D.when(46377.5), { d: "2026-12-21", h: 12 }); A.equal(D.when("кава"), null);
+const t = [["Звіт за день"], ["Дата", "№ чека", "Товар", "Категорія", "Кількість", "Ціна", "Знижка", "Сума", "Клієнт", "Телефон"],
+ ["21.12.2026 09:15", 1, "Лате", "Кава", "2", "85,00", "17,00", "153,00", "Олена К.", "+380 67 555 12 34"], ["", "", "Круасан", "Випічка", 1, 70, 0, 70, "", ""], ["21.12.2026 10:05", 2, "Лате", "Кава", 1, 85, 0, "", "", ""], ["Разом", "", "", "", 4, "", "", 308]];
+const g = D.guess(t); A.equal(g.head, 1); A.deepEqual(g.map, { date: 0, order: 1, item: 2, cat: 3, qty: 4, amount: 7, price: 5, disc: 6, guest: 8, phone: 9 });
+const p = D.parse(t, g.head, g.map); A.equal(p.rows.length, 3); A.equal(p.bad.total, 1); A.equal(p.rows[0].p, "1234");
+A.deepEqual(D.unpack(JSON.parse(JSON.stringify(D.pack("2026-12-21", p.rows)))), p.rows);
+const x = D.agg(new Map([["2026-12-21", p.rows]]), ["2026-12-21"], new Map([["Лате", 20]]));
+A.equal(x.rev, 308); A.equal(x.n, 2); A.equal(x.cost, 60); A.equal(x.known, 238); A.equal(x.hours[9], 223);
+A.equal(Math.round(D.spend([{ d: "2026-12-01", a: 3100, cat: "Оренда", monthly: true }, { d: "2026-11-01", a: 9, cat: "Оренда", monthly: true }], D.range("2026-12-01", "2026-12-10")).sum), 1000);
+const m = D.demo("2026-12-27"); A.equal(m.rows.at(-1).d, "2026-12-26");
+const big = D.pack("x", m.rows.filter(r => r.d === "2026-12-26")); console.log("ok; демо рядків", m.rows.length, "байт/день", JSON.stringify(big).length);

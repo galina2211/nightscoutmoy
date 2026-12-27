@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Кав'ярня в цифрах</title>
+<meta name="claude:search" content="A cafe analytics dashboard in Ukrainian: revenue by hour, receipts, menu ranking, guest loyalty groups and a money-river (Sankey) of expenses. The owner uploads a CSV or Excel export from the till, matches the columns, adds expenses and dish costs, and everything is calculated. Dark espresso sidebar, cream cards, burgundy accents. Also: POS dashboard, restaurant BI, sales tracker.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<nav id="rail" aria-label="Розділи"></nav>
+<main>
+  <header id="top">
+    <svg id="machine" viewBox="0 0 420 200" aria-hidden="true">
+      <defs><linearGradient id="rd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b3223a"/><stop offset="1" stop-color="#6a0a1a"/></linearGradient>
+      <linearGradient id="st" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1ebe2"/><stop offset="1" stop-color="#9d948a"/></linearGradient></defs>
+      <rect x="60" y="178" width="340" height="10" rx="5" fill="#000" opacity=".18"/>
+      <g fill="#fffaf0"><path d="M92 14h34l-4 24H96zM132 14h34l-4 24h-26zM290 14h34l-4 24h-26z"/><path d="M212 18h30l-4 20h-22z" fill="#d7a35c"/></g>
+      <rect x="70" y="38" width="320" height="12" rx="6" fill="url(#st)"/>
+      <path d="M78 50h304l-8 62H86z" fill="url(#rd)"/><path d="M78 50h304l-1.500 11H79.500z" fill="#fff" opacity=".18"/>
+      <circle cx="230" cy="80" r="17" fill="url(#st)"/><circle cx="230" cy="80" r="12" fill="#fffaf0"/><path d="M230 80l7-7" stroke="#8e1429" stroke-width="2.500" stroke-linecap="round"/>
+      <g fill="#fffaf0" opacity=".9"><circle cx="118" cy="80" r="5"/><circle cx="136" cy="80" r="5"/><circle cx="324" cy="80" r="5"/><circle cx="342" cy="80" r="5"/></g>
+      <path d="M96 112h268v46H96z" fill="#2a1b17"/>
+      <g fill="url(#st)"><path d="M128 112h48v12h-48zM284 112h48v12h-48z"/><path d="M140 124h24l-3 9h-18zM296 124h24l-3 9h-18z"/></g>
+      <path d="M100 126h30M256 126h30" stroke="#120b09" stroke-width="8" stroke-linecap="round"/>
+      <path d="M152 133v14M308 133v14" stroke="#9a5a24" stroke-width="3"/>
+      <g fill="#fffaf0"><path d="M138 145h28c0 9-5 13-14 13s-14-4-14-13zM294 145h28c0 9-5 13-14 13s-14-4-14-13z"/></g>
+      <rect x="74" y="158" width="312" height="22" rx="5" fill="url(#rd)"/><rect x="74" y="158" width="312" height="5" rx="2.500" fill="url(#st)"/>
+    </svg>
+    <div><h1 id="title">Кав'ярня в цифрах</h1><p id="sub">Завантаження…</p></div>
+    <div id="bar"></div>
+  </header>
+  <div id="note"></div>
+  <div id="view"></div>
+</main>
+<dialog id="dlg"><div id="dlgIn"></div></dialog>
+<div id="tip" role="status"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
