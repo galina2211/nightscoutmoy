@@ -110,7 +110,8 @@ else {
   if ($pw.Length -eq 0) { $pw = ConvertTo-SecureString 'masterkey' -AsPlainText -Force }
   $cfg.Password = $pw
 }
-if (-not $Days) { if ($Auto) { $Days = 3 } elseif ($first) { $Days = 120 } else { $Days = 31 } }
+# перше вивантаження: вся історія за рік, далі місяць, автоматичне: 3 дні
+if (-not $Days) { if ($Auto) { $Days = 3 } elseif (-not (Get-ChildItem $here -Filter 'prodazhi_*.csv')) { $Days = 390 } else { $Days = 31 } }
 
 $clean = { param($f, $n) "replace(replace(replace(cast(coalesce($f,'') as varchar($n)),';',','),ascii_char(13),' '),ascii_char(10),' ')" }
 $item = & $clean 'a.name' 50
@@ -186,6 +187,113 @@ if (-not $ok) {
 }
 if ($first) { $cfg | Export-Clixml $cfgFile }
 Write-Host 'Базу відкрито, читаю продажі...'
+
+# ---------- Підкова XE: чеки в INVOICE03, рядки в DEALERSHIP03 ----------
+function Export-XE {
+  $name = & $clean 'c.text' 250; $group = & $clean 't.text' 250; $card = & $clean 'd.text' 50
+  $n = { param($f) "coalesce($f,0)" }
+  $raw = Invoke-Sql $cfg @"
+select '~'||coalesce(l.idcommodity,0)||';'||i.iddate||';'||coalesce(extract(hour from i.lastcreate)||':'||lpad(extract(minute from i.lastcreate),2,'0'),'')||';'||i.idkey||';'||$(& $n 'i.idsave')||';'||$(& $n 'i.saleamount')||';'||$(& $n 'i.invoicediscount')||';'||
+ $name||';'||$group||';'||$(& $n 'l.quantity')||';'||$(& $n 'l.quantityback')||';'||$(& $n 'l.saleprice')||';'||$(& $n 'l.salepricedoc')||';'||$(& $n 'l.salepricediscount')||';'||$(& $n 'l.quantityfactor')||';'||
+ $card||';'||right(trim(coalesce(d.phone,'')),4)
+from invoice03 i
+ join dealership03 l on l.idinvoice03=i.idkey
+ left join commodity c on c.idkey=l.idcommodity
+ left join commoditytree t on t.idkey=c.idcommoditytree
+ left join discountcard d on d.idkey=i.iddiscountcard
+where i.iddate>=current_date-$Days
+order by i.iddate,i.idkey,l.idkey;
+"@
+  if (-not $raw.Count) { return $null }
+  $inv = [Globalization.CultureInfo]::InvariantCulture
+  $num = { param($x) [double]::Parse($x, $inv) }
+  $lines = foreach ($l in $raw) {
+    $p = $l.Split(';'); if ($p.Count -ne 17) { throw "Неочікуваний рядок бази, полів: $($p.Count)" }
+    New-Object PSObject -Property @{ Id = $p[0]; D = $p[1]; H = $p[2]; R = $p[3]; Save = $p[4]; Sum = (& $num $p[5]); Pct = (& $num $p[6]); Item = $p[7]; Cat = $p[8]; Q = (& $num $p[9]); Back = (& $num $p[10])
+      P = (& $num $p[11]); Doc = (& $num $p[12]); Dis = (& $num $p[13]); F = (& $num $p[14]); G = $p[15]; T = $p[16] }
+  }
+  # незбережені (ще відкриті) чеки не рахуємо, якщо в базі є збережені
+  $save = @{}; foreach ($l in $lines) { $save[$l.Save] = 1 + $save[$l.Save] }
+  $all = $lines; if ($save.ContainsKey('1')) { $lines = @($lines | Where-Object { $_.Save -eq '1' }) }
+  # яка ціна є підсумковою: формула має давати суму чека, яку записала сама каса
+  $formulas = [ordered]@{
+    'ціна документа' = { param($l) $l.Doc * $l.Q }
+    'ціна продажу' = { param($l) $l.P * $l.Q }
+    'ціна продажу мінус % чека' = { param($l) $l.P * $l.Q * (1 - $l.Pct / 100) }
+    'ціна документа мінус % чека' = { param($l) $l.Doc * $l.Q * (1 - $l.Pct / 100) }
+    'ціна зі знижкою' = { param($l) $l.Dis * $l.Q }
+    'ціна мінус знижка' = { param($l) ($l.P - $l.Dis) * $l.Q }
+    'ціна мінус % рядка' = { param($l) $l.P * $l.Q * (1 - $l.Dis / 100) }
+  }
+  $sums = @{}; foreach ($l in $lines) { $sums[$l.R] = $l.Sum }
+  $best = $null; $bestHit = -1; $report = @()
+  foreach ($k in $formulas.Keys) {
+    $f = $formulas[$k]; $acc = @{}
+    foreach ($l in $lines) { $acc[$l.R] = [double]$acc[$l.R] + (& $f $l) }
+    $hit = 0; foreach ($x in $sums.Keys) { if ([Math]::Abs($acc[$x] - $sums[$x]) -le 0.99) { $hit++ } }
+    $report += "$k`: збіглося $hit з $($sums.Count) чеків"
+    if ($hit -gt $bestHit) { $best = $k; $bestHit = $hit }
+  }
+  $script:quality = $bestHit / $sums.Count; $f = $formulas[$best]
+
+  # собівартість: техкарта, далі склад комплекту, далі закупівельна ціна; якщо чогось бракує, порожньо
+  $buy = @{}; $recipe = @{}; $parts = @{}
+  try {
+    foreach ($l in (Invoke-Sql $cfg "select '~'||idkey||';'||deliveryprice from commodity where deliveryprice>0;")) { $p = $l.Split(';'); $buy[$p[0]] = & $num $p[1] }
+    foreach ($l in (Invoke-Sql $cfg "select '~'||idcommodity||';'||cast(avg(cast(costprice as double precision)) as numeric(15,4)) from remainder where iddocumenttype=1 and costprice>0 and iddate>=current_date-180 group by idcommodity;")) { $p = $l.Split(';'); $buy[$p[0]] = & $num $p[1] }
+    foreach ($l in (Invoke-Sql $cfg "select '~'||t.id_xf_menu_list||';'||b.idcommodity||';'||coalesce(b.quantity_brutto,0)||';'||iif(coalesce(t.quantitycount,0)=0,1,t.quantitycount) from xf_menu_calc_title t join xf_menu_calc b on b.id_xf_menu_title=t.idkey where t.idtype=0 and t.idkey=(select first 1 q.idkey from xf_menu_calc_title q where q.id_xf_menu_list=t.id_xf_menu_list and q.idtype=0 and q.iddate<=current_date order by q.iddate desc,q.idkey desc);")) {
+      $p = $l.Split(';'); if (-not $recipe[$p[0]]) { $recipe[$p[0]] = @() }; $recipe[$p[0]] += , @($p[1], ((& $num $p[2]) / (& $num $p[3]))) }
+    foreach ($l in (Invoke-Sql $cfg "select '~'||idparent||';'||idcommodity||';'||coalesce(quantity,0) from commoditycomplex where idparent is not null;")) {
+      $p = $l.Split(';'); if (-not $parts[$p[0]]) { $parts[$p[0]] = @() }; $parts[$p[0]] += , @($p[1], (& $num $p[2])) }
+  } catch { Write-Host 'Собівартість прочитати не вдалося, вивантажую без неї.' -ForegroundColor Yellow; $buy = @{}; $recipe = @{}; $parts = @{} }
+  $memo = @{}
+  function Cost($id, $deep) {
+    if ($memo.ContainsKey($id)) { return $memo[$id] }
+    if ($deep -gt 6) { return $null }
+    $list = $recipe[$id]; if (-not $list) { $list = $parts[$id] }
+    $res = $null
+    if ($list) { $res = 0.0; foreach ($x in $list) { $c = Cost $x[0] ($deep + 1); if ($null -eq $c) { $res = $null; break }; $res += $c * $x[1] } }
+    elseif ($buy.ContainsKey($id)) { $res = $buy[$id] }
+    $memo[$id] = $res
+    return $res
+  }
+
+  $script:csvRows = New-Object Collections.Generic.List[string]
+  $script:byDay = [ordered]@{}; $script:total = 0.0; $backs = 0.0; $check = @{}; $seen = @{}
+  foreach ($l in $lines) {
+    $a = & $f $l; $q = $l.Q; $full = $l.P * $l.Q
+    if ($l.Back -gt 0 -and $q -gt 0) { $k = [Math]::Max(0, ($q - $l.Back) / $q); $backs += $a * (1 - $k); $a *= $k; $full *= $k; $q *= $k }
+    if (-not $seen[$l.R]) { $seen[$l.R] = 1; $check[$l.D] = [double]$check[$l.D] + $l.Sum }
+    if ($q -eq 0) { continue }
+    $u = Cost $l.Id 0; $cost = ''; if ($null -ne $u -and $u -gt 0) { $cost = ($u * $q).ToString('0.00', $inv) }
+    $a = [Math]::Round($a, 2); $script:total += $a; $script:byDay[$l.D] = [double]$script:byDay[$l.D] + $a
+    $script:csvRows.Add((@($l.D, $l.H, $l.R, $l.Item, $l.Cat, $q.ToString('0.###', $inv), $a.ToString('0.00', $inv), ([Math]::Max(0, $full - $a)).ToString('0.00', $inv), $cost, $l.G, $l.T) -join ';'))
+  }
+
+  # контроль: лише підсумки, без страв і гостей
+  $t = @("версія 4; днів: $Days; чеків: $($sums.Count); рядків: $($lines.Count); формула: $best; повернення: $([Math]::Round($backs, 2))") + $report
+  $t += 'IDSAVE (рядків): ' + (($save.Keys | ForEach-Object { "$_=$($save[$_])" }) -join ', ')
+  $with = @($lines | Where-Object { $null -ne $memo[$_.Id] }).Count; $t += "рядків із собівартістю: $with"
+  $t += 'дата; у файлі; за сумами чеків'
+  foreach ($d in @($script:byDay.Keys | Select-Object -Last 14)) { $t += "$d; $([Math]::Round($script:byDay[$d], 2)); $([Math]::Round($check[$d], 2))" }
+  try {
+    $t += 'зміна відкрита; закрита; продажі; повернення; картка; ISCLOSED'
+    $t += Invoke-Sql $cfg "select first 14 '~'||coalesce(iddateopen,'')||'; '||coalesce(iddateclose,'')||'; '||coalesce(amountsale,0)||'; '||coalesce(amountback,0)||'; '||coalesce(amountcreditcard,0)||'; '||coalesce(isclosed,0) from cashjornal order by idkey desc;"
+    $t += 'статуси чеків: IDSAVE; IDFINISH; ISZPRINT; кількість; сума'
+    $t += Invoke-Sql $cfg "select '~'||coalesce(idsave,-1)||'; '||coalesce(idfinish,-1)||'; '||coalesce(iszprint,-1)||'; '||count(*)||'; '||coalesce(sum(saleamount),0) from invoice03 where iddate>=current_date-$Days group by idsave,idfinish,iszprint;"
+    $t += 'ISGO рядків: значення; кількість'
+    $t += Invoke-Sql $cfg "select '~'||coalesce(l.isgo,-1)||'; '||count(*) from dealership03 l group by l.isgo;"
+  } catch { $t += "$_" }
+  [IO.File]::WriteAllLines((Join-Path $here 'kontrol.txt'), [string[]]$t, (New-Object Text.UTF8Encoding($true)))
+  return $true
+}
+
+$isXE = $false; $quality = 1.0
+try { $isXE = (Invoke-Sql $cfg "select first 1 '~1' from invoice03 where not exists(select 1 from xf_invoice);").Count -gt 0 } catch {}
+if ($isXE) {
+  try { $okXE = Export-XE } catch { Save-Structure "xe: $_ $($_.InvocationInfo.ScriptLineNumber)" }
+  if (-not $okXE) { Save-Structure "xe: 0 rows for $Days days" }
+} else {
 try { $rows = Invoke-Sql $cfg $sales } catch { Save-Structure "sales: $_" }
 if (-not $rows.Count) { Save-Structure "0 rows for $Days days" }
 
@@ -193,14 +301,17 @@ $unit = @{}; $inv = [Globalization.CultureInfo]::InvariantCulture
 try { foreach ($l in (Invoke-Sql $cfg $costs)) { $p = $l.Split(';'); $unit[$p[0]] = [double]::Parse($p[1], $inv) } }
 catch { Write-Host 'Собівартість з техкарт прочитати не вдалося, вивантажую без неї.' -ForegroundColor Yellow }
 
+}
 $csv = New-Object Collections.Generic.List[string]
 $csv.Add('Дата;Час;Номер чека;Товар;Категорія;Кількість;Сума після знижки;Знижка;Собівартість;Гість;Телефон')
+if ($isXE) { $csv.AddRange($csvRows); $rows = $csvRows } else {
 $total = 0.0; $byDay = [ordered]@{}
 foreach ($l in $rows) {
   $p = $l.Split(';'); if ($p.Count -ne 11) { Fail "Неочікуваний рядок бази: $l" }
   $k = ''; if ($unit.ContainsKey($p[0])) { $k = ($unit[$p[0]] * [double]::Parse($p[6], $inv)).ToString('0.00', $inv) }
   $a = [double]::Parse($p[7], $inv); $total += $a; $byDay[$p[1]] = [double]$byDay[$p[1]] + $a
   $csv.Add(($p[1..8] + $k + $p[9..10]) -join ';')
+}
 }
 $file = Join-Path $here ("prodazhi_{0:yyyy-MM-dd}.csv" -f (Get-Date))
 [IO.File]::WriteAllLines($file, $csv, (New-Object Text.UTF8Encoding($true)))
@@ -209,5 +320,6 @@ Write-Host ''
 Write-Host ("Готово: {0} рядків, виручка {1:N2} грн" -f $rows.Count, $total) -ForegroundColor Green
 Write-Host 'Останні дні (звірте зі Z-звітом):'
 foreach ($d in @($byDay.Keys | Select-Object -Last 5)) { Write-Host ("  {0}   {1:N2}" -f $d, $byDay[$d]) }
+if ($quality -lt 0.95) { Write-Host ("Увага: сума збіглася лише у {0:P0} чеків. Надішліть Claude файл kontrol.txt." -f $quality) -ForegroundColor Yellow }
 Write-Host "Файл: $file"
 if (-not $Auto) { try { Start-Process explorer.exe "/select,`"$file`"" } catch {} }
