@@ -1,6 +1,6 @@
 ﻿# Вивантаження продажів з бази "Підкова MagicPot" у CSV для панелі кав'ярні.
 # Базу лише читає: кожен запит іде в транзакції READ ONLY. Нічого нікуди не надсилає.
-param([int]$Days = 0, [switch]$Auto, [switch]$Reset)
+param([int]$Days = 0, [switch]$Auto, [switch]$Reset, [string[]]$Root)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $cfgFile = Join-Path $here 'kasa-config.xml'
@@ -8,40 +8,54 @@ $cp = [Text.Encoding]::GetEncoding(1251)
 
 function Fail($text) { Write-Host ''; Write-Host $text -ForegroundColor Red; exit 1 }
 
-function Choose($title, $list) {
-  $list = @($list | Select-Object -Unique)
-  if ($list.Count -le 1 -or $Auto) { return $list[0] }
-  Write-Host $title
-  for ($i = 0; $i -lt $list.Count; $i++) { Write-Host ("  {0}. {1}" -f ($i + 1), $list[$i]) }
-  do { $n = (Read-Host 'Номер') -as [int] } while (-not $n -or $n -lt 1 -or $n -gt $list.Count)
-  return $list[$n - 1]
-}
-
 function Find-Setup {
-  Write-Host 'Шукаю програму та базу, це може тривати кілька хвилин...'
-  $isql = @(); $db = @()
-  foreach ($d in [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }) {
-    foreach ($top in Get-ChildItem $d.RootDirectory.FullName -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin 'Windows', 'Users', '$Recycle.Bin', 'ProgramData', 'System Volume Information' }) {
-      foreach ($f in Get-ChildItem $top.FullName -Recurse -File -Include 'isql.exe', 'dataalias.ini' -ErrorAction SilentlyContinue) {
-        if ($f.Name -eq 'isql.exe') { $isql += $f.FullName; continue }
-        $ini = [IO.File]::ReadAllLines($f.FullName, $cp)
-        foreach ($l in $ini) {
-          if ($l -match '^DataBase(\d+)=(.+)$') {
-            $n = $Matches[1]; $path = $Matches[2].Trim(); $srv = 'localhost'
-            foreach ($s in $ini) { if ($s -match "^Server$n=(.+)$") { $srv = $Matches[1].Trim() } }
-            if ($path -match 'magic' -and $path -notmatch 'C:\\Developer') { $db += "${srv}:$path" }
+  Write-Host 'Шукаю програму та базу на всіх дисках. Зачекайте, це може тривати 5-10 хвилин...'
+  $isql = @(); $found = @{}; $notes = @()
+  $roots = $Root
+  if (-not $roots) { $roots = [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady } | ForEach-Object { $_.RootDirectory.FullName } }
+  foreach ($r in $roots) {
+    $places = @(Get-ChildItem $r -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin 'Windows', '$Recycle.Bin', 'System Volume Information' })
+    foreach ($top in $places) {
+      if ($top.PSIsContainer) {
+        Write-Host "  $($top.FullName)"
+        $files = Get-ChildItem $top.FullName -Recurse -File -Force -Include 'isql.exe', 'dataalias.ini', '*.fdb', '*.gdb' -ErrorAction SilentlyContinue
+      } else { $files = @($top | Where-Object { $_.Extension -in '.fdb', '.gdb' }) }
+      foreach ($f in $files) {
+        if ($f.Name -eq 'isql.exe') { $isql += $f.FullName }
+        elseif ($f.Name -eq 'dataalias.ini') {
+          $ini = [IO.File]::ReadAllLines($f.FullName, $cp)
+          $notes += $f.FullName; $notes += @($ini | Where-Object { $_ -match '^(Server|DataBase)\d+=' } | ForEach-Object { "    $_" })
+          foreach ($l in $ini) {
+            if ($l -match '^DataBase(\d+)=(.+)$') {
+              $n = $Matches[1]; $path = $Matches[2].Trim(); $srv = 'localhost'
+              foreach ($x in $ini) { if ($x -match "^Server$n=(.+)$") { $srv = $Matches[1].Trim() } }
+              # локальні файли знайдемо самі; тут цікава лише база на іншому комп'ютері
+              if ($srv -notin 'localhost', '127.0.0.1', '.', $env:COMPUTERNAME) { $found["${srv}:$path"] = @{ T = $f.LastWriteTime; S = "на комп'ютері $srv" } }
+            }
           }
+        }
+        elseif ($f.Name -notmatch '^security\d*\.|^employee\.') {
+          $found["localhost:$($f.FullName)"] = @{ T = $f.LastWriteTime; S = ('{0:N0} МБ, змінено {1:dd.MM.yyyy HH:mm}' -f ($f.Length / 1MB), $f.LastWriteTime) }
         }
       }
     }
   }
   if (-not $isql) { Fail 'Не знайдено isql.exe (частина Firebird). Запустіть файл на головному комп''ютері каси, де лежить база.' }
-  if (-not $db) {
-    $p = Read-Host 'Базу не знайдено. Вставте повний шлях до файлу MagicPotData.FDB'
-    if (-not $p) { Fail 'Шлях не вказано.' }
-    $db = @("localhost:$p")
+  $keys = @($found.Keys | Sort-Object { $found[$_].T } -Descending)
+  if (-not $keys.Count) {
+    Write-Host 'Базу не знайдено. Сфотографуйте це вікно:' -ForegroundColor Yellow
+    $notes | ForEach-Object { Write-Host $_ }
+    $p = Read-Host 'Якщо знаєте шлях до бази, вставте його; якщо ні, натисніть Enter'
+    if (-not $p) { Fail 'Роботу зупинено, нічого не змінено.' }
+    return @{ Isql = $isql[0]; Db = "localhost:$p" }
   }
-  return @{ Isql = (Choose 'Знайдено кілька копій Firebird:' $isql); Db = (Choose 'Знайдено кілька баз. Оберіть робочу:' $db) }
+  $n = 1
+  if ($keys.Count -gt 1) {
+    Write-Host ''; Write-Host 'Знайдено кілька баз. Робоча зазвичай перша: її змінено останньою.'
+    for ($i = 0; $i -lt $keys.Count -and $i -lt 15; $i++) { Write-Host ("  {0}. {1}`n       {2}" -f ($i + 1), $keys[$i], $found[$keys[$i]].S) }
+    do { $a = Read-Host 'Номер (Enter = 1)'; if ($a -eq '') { $a = 1 }; $n = $a -as [int] } while (-not $n -or $n -lt 1 -or $n -gt $keys.Count)
+  }
+  return @{ Isql = $isql[0]; Db = $keys[$n - 1] }
 }
 
 function Invoke-Sql($cfg, $sql) {
@@ -110,9 +124,9 @@ catch {
   if ("$_" -match 'password|user name') { Fail 'Пароль бази не підійшов. Запитайте його в підтримці Підкови: +38 (0312) 612136.' }
   Fail "Не вдалося прочитати базу.`n$_"
 }
-if ($first) { $cfg | Export-Clixml $cfgFile }
-if (-not $rows.Count) { Fail "За останні $Days днів закритих чеків не знайдено. Можливо, обрано не ту базу: запустіть з параметром -Reset." }
+if (-not $rows.Count) { Fail "За останні $Days днів закритих чеків не знайдено. Можливо, обрано не ту базу: видаліть файл kasa-config.xml поруч із програмою і запустіть знову." }
 
+if ($first) { $cfg | Export-Clixml $cfgFile }
 $unit = @{}; $inv = [Globalization.CultureInfo]::InvariantCulture
 try { foreach ($l in (Invoke-Sql $cfg $costs)) { $p = $l.Split(';'); $unit[$p[0]] = [double]::Parse($p[1], $inv) } }
 catch { Write-Host 'Собівартість з техкарт прочитати не вдалося, вивантажую без неї.' -ForegroundColor Yellow }
