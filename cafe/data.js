@@ -173,6 +173,19 @@ const D = (() => {
     for (const m of months) for (const [cat, sup, a] of [["Оплата праці", "Команда", 148000], ["Оренда", "Орендодавець", 62000], ["Єдиний податок", "Податкова", 27000], ["Військовий збір", "Податкова", 5400], ["ЄСВ", "Податкова", 19000], ["Комунальні", "Електроенергія", 17500], ["Комунальні", "Вода й тепло", 6400], ["Еквайринг", "Банк", 7100], ["Маркетинг", "Реклама", 9000], ["Господарські", "Пакування", 12500]]) exp.push({ id: m + cat + sup, d: m + "-01", cat, sup, a, monthly: true });
     return { rows, exp };
   }
-  return { iso, toDate, add, diff, range, num, when, FIELDS, guess, parse, pack, unpack, agg, spend, demo };
+  /* пакет із каси: "K1.<iv+aes>.<hmac>" */
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function open(token, key) {
+    const [v, body, mac] = token.split("."), k = b64(key), c = crypto.subtle, b = b64(body || "");
+    if (v !== "K1" || k.length !== 64) throw new Error("format");
+    const hk = await c.importKey("raw", k.slice(32), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+    if (!await c.verify("HMAC", hk, b64(mac || ""), b)) throw new Error("mac");
+    const ak = await c.importKey("raw", k.slice(0, 32), "AES-CBC", false, ["decrypt"]);
+    const zip = await c.decrypt({ name: "AES-CBC", iv: b.slice(0, 16) }, ak, b.slice(16));
+    const text = await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    const [d, at, ...l] = text.split("\n"), t = l.map(x => x.split(";")), g = guess(t);
+    return { d, at, rows: parse(t, g.head, g.map, d).rows.filter(r => r.d === d) };
+  }
+  return { open, iso, toDate, add, diff, range, num, when, FIELDS, guess, parse, pack, unpack, agg, spend, demo };
 })();
 if (typeof module !== "undefined") module.exports = D;

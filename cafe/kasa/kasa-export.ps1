@@ -1,14 +1,67 @@
 ﻿# Вивантаження продажів з бази "Підкова MagicPot" у CSV для панелі кав'ярні.
-# Базу лише читає: кожен запит іде в транзакції READ ONLY. Нічого нікуди не надсилає.
-param([int]$Days = 0, [switch]$Auto, [switch]$Reset, [string[]]$Root, [string]$Known = 'C:\PidkovaXE\Database\pxe_data.fdb')
+# Базу лише читає: кожен запит іде в транзакції READ ONLY.
+# Без параметрів лише зберігає файл поруч. З -Auto надсилає останні дні зашифрованими у форму з kasa-panel.json.
+# З -Setup вмикає щоденне надсилання о 00:00.
+param([int]$Days = 0, [switch]$Auto, [switch]$Setup, [switch]$Reset, [string[]]$Root, [string]$Known = 'C:\PidkovaXE\Database\pxe_data.fdb')
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $cfgFile = Join-Path $here 'kasa-config.xml'
 $cp = [Text.Encoding]::GetEncoding(1251)
 
-function Fail($text) { Write-Host ''; Write-Host $text -ForegroundColor Red; exit 1 }
+function Fail($text) { if ($Auto) { Write-Log $text }; Write-Host ''; Write-Host $text -ForegroundColor Red; exit 1 }
 
 # isql того Firebird, що зараз працює на цьому комп'ютері: його версія точно підходить до бази
+# --- передача в панель: gzip, AES-256-CBC, HMAC-SHA256; ключ лише на касі та в панелі ---
+function Protect-Text($text, $key) {
+  $k = [Convert]::FromBase64String($key); $enc = New-Object byte[] 32; $mac = New-Object byte[] 32
+  [Array]::Copy($k, 0, $enc, 0, 32); [Array]::Copy($k, 32, $mac, 0, 32)
+  $raw = [Text.Encoding]::UTF8.GetBytes($text); $ms = New-Object IO.MemoryStream
+  $gz = New-Object IO.Compression.GZipStream($ms, [IO.Compression.CompressionMode]::Compress); $gz.Write($raw, 0, $raw.Length); $gz.Close(); $zip = $ms.ToArray()
+  $aes = [Security.Cryptography.Aes]::Create(); $aes.Mode = 'CBC'; $aes.Padding = 'PKCS7'; $aes.Key = $enc; $aes.GenerateIV()
+  $ct = $aes.CreateEncryptor().TransformFinalBlock($zip, 0, $zip.Length)
+  [byte[]]$body = $aes.IV + $ct
+  $h = New-Object Security.Cryptography.HMACSHA256 -ArgumentList (, $mac)
+  return 'K1.' + [Convert]::ToBase64String($body) + '.' + [Convert]::ToBase64String($h.ComputeHash($body))
+}
+
+function Send-Panel($csv) {
+  $pf = Join-Path $here 'kasa-panel.json'
+  if (-not (Test-Path $pf)) { throw 'Немає файлу kasa-panel.json.' }
+  $p = [IO.File]::ReadAllText($pf) | ConvertFrom-Json
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  $ProgressPreference = 'SilentlyContinue'
+  $page = Invoke-WebRequest -Uri $p.form -UseBasicParsing -TimeoutSec 60
+  $m = [regex]::Match($page.Content, 'FB_PUBLIC_LOAD_DATA_\s*=[\s\S]*?\[\[(\d+),(?:null|\[)')
+  $a = [regex]::Match($page.Content, 'action="([^"]+/formResponse)"')
+  if (-not $m.Success -or -not $a.Success) { throw 'Форма закрита або вимагає входу в Google.' }
+  $mark = Join-Path $here 'kasa-sent.txt'; $from = (Get-Date).Date.AddDays(-3)
+  if (Test-Path $mark) { $last = [datetime]::ParseExact([IO.File]::ReadAllText($mark).Trim(), 'yyyy-MM-dd', $null).AddDays(-2); if ($last -lt $from) { $from = $last } }
+  if ($from -lt (Get-Date).Date.AddDays(-45)) { $from = (Get-Date).Date.AddDays(-45) }
+  $from = $from.ToString('yyyy-MM-dd'); $groups = [ordered]@{}
+  foreach ($l in ($csv | Select-Object -Skip 1)) { $d = $l.Substring(0, 10); if ($d -ge $from) { if (-not $groups.Contains($d)) { $groups[$d] = New-Object Collections.Generic.List[string]; $groups[$d].Add($csv[0]) }; $groups[$d].Add($l) } }
+  $now = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+  foreach ($d in @($groups.Keys)) {
+    $token = Protect-Text ("$d`n$now`n" + ($groups[$d] -join "`n")) $p.key
+    if ($token.Length -gt 49000) { throw "День $d завеликий для однієї клітинки." }
+    $res = Invoke-WebRequest -Uri ($a.Groups[1].Value -replace '&amp;', '&') -Method Post -Body @{ ('entry.' + $m.Groups[1].Value) = $token } -UseBasicParsing -TimeoutSec 60
+    if ($res.StatusCode -ne 200 -or $res.Content -match 'FB_PUBLIC_LOAD_DATA_') { throw "Форма не прийняла день $d." }
+  }
+  [IO.File]::WriteAllText($mark, (Get-Date).ToString('yyyy-MM-dd'))
+  return $groups.Count
+}
+
+function Write-Log($text) { [IO.File]::AppendAllText((Join-Path $here 'kasa-log.txt'), ("{0:yyyy-MM-dd HH:mm}  {1}`r`n" -f (Get-Date), $text)) }
+
+# копія в окремій папці, щоб прибирання робочого стола нічого не зламало
+function Install-Daily {
+  $dir = Join-Path $env:LOCALAPPDATA 'KasaPanel'
+  New-Item -ItemType Directory -Force $dir | Out-Null
+  foreach ($f in 'kasa-export.ps1', 'kasa-config.xml', 'kasa-panel.json') { Copy-Item (Join-Path $here $f) $dir -Force }
+  $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$dir\kasa-export.ps1`" -Auto" -WorkingDirectory $dir
+  $set = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 10) -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+  Register-ScheduledTask -TaskName 'Каса - панель кав''ярні' -Action $act -Trigger (New-ScheduledTaskTrigger -Daily -At '00:00') -Settings $set -Force | Out-Null
+}
+
 function Get-ServerIsql {
   $res = @()
   try {
@@ -110,8 +163,8 @@ else {
   if ($pw.Length -eq 0) { $pw = ConvertTo-SecureString 'masterkey' -AsPlainText -Force }
   $cfg.Password = $pw
 }
-# вручну: усі продажі за рік, автоматично: 3 дні
-if (-not $Days) { if ($Auto) { $Days = 3 } else { $Days = 390 } }
+# завжди читаємо рік, щоб звірка чеків була однаковою; у панель ідуть лише останні дні
+if (-not $Days) { $Days = 390 }
 
 $clean = { param($f, $n) "replace(replace(replace(cast(coalesce($f,'') as varchar($n)),';',','),ascii_char(13),' '),ascii_char(10),' ')" }
 $item = & $clean 'a.name' 50
@@ -353,6 +406,14 @@ foreach ($l in $rows) {
   $a = [double]::Parse($p[7], $inv); $total += $a; $byDay[$p[1]] = [double]$byDay[$p[1]] + $a
   $csv.Add(($p[1..8] + $k + $p[9..10]) -join ';')
 }
+}
+if ($Auto -or $Setup) {
+  try { $sent = Send-Panel $csv; Write-Log "надіслано днів: $sent" } catch { Fail "Не вдалося надіслати в панель: $_" }
+  if ($Setup) {
+    try { Install-Daily } catch { Fail "Дані надіслано, але автозапуск не ввімкнувся: $_" }
+    Write-Host ''; Write-Host "Готово: надіслано днів: $sent. Щодня о 00:00 каса надсилатиме продажі сама." -ForegroundColor Green
+  }
+  exit 0
 }
 $file = Join-Path $here ("prodazhi_{0:yyyy-MM-dd}.csv" -f (Get-Date))
 [IO.File]::WriteAllLines($file, $csv, (New-Object Text.UTF8Encoding($true)))
