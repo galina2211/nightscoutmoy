@@ -57,7 +57,14 @@ function Install-Daily {
   $dir = Join-Path $env:LOCALAPPDATA 'KasaPanel'
   New-Item -ItemType Directory -Force $dir | Out-Null
   foreach ($f in 'kasa-export.ps1', 'kasa-config.xml', 'kasa-panel.json') { Copy-Item (Join-Path $here $f) $dir -Force }
-  $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$dir\kasa-export.ps1`" -Auto" -WorkingDirectory $dir
+  $run = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$dir\kasa-export.ps1`" -Auto"
+  if (-not (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)) {   # Windows 7
+    $tr = 'powershell.exe ' + ($run -replace '"', '\"')
+    & schtasks.exe /Create /F /SC DAILY /ST 00:00 /TN KasaPanel /TR $tr | Out-Null
+    if ($LASTEXITCODE) { throw "schtasks: $LASTEXITCODE" }
+    return
+  }
+  $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $run -WorkingDirectory $dir
   $set = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 10) -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
   Register-ScheduledTask -TaskName 'Каса - панель кав''ярні' -Action $act -Trigger (New-ScheduledTaskTrigger -Daily -At '00:00') -Settings $set -Force | Out-Null
 }

@@ -253,12 +253,13 @@ const LETTER = `Добрий день! Я користуюся вашою кас
 3. Чи можна налаштувати щоденну автоматичну відправку такого звіту?`;
 function connect() {
   const m = S.imp, st = dbState;
-  $("#view").innerHTML = `<div class="g g2"><div class="c red"><div class="l">${ic("connect")}Стан</div><div class="v" style="font-size:30px">${isDemo ? "Демо-дані" : N(base.by.size) + " дн. продажів"}</div><p class="s">${isDemo ? "Завантажте перший файл, і демо зникне." : `${dm(base.first)} ${base.first.slice(0, 4)} – ${dm(base.last)} ${base.last.slice(0, 4)}`}</p><p class="s" style="margin-top:10px">${st === "ok" ? "Дані зберігаються приватно в цій сторінці." : st === "wait" ? "З'єднуюся зі сховищем…" : "Сховище недоступне: увійдіть у Claude. Файл можна переглянути, але не зберегти."}</p></div>
+  $("#view").innerHTML = `<div class="g g2"><div class="c red"><div class="l">${ic("connect")}Стан</div><div class="v" style="font-size:30px">${isDemo ? "Демо-дані" : N(base.by.size) + " дн. продажів"}</div><p class="s">${isDemo ? "Завантажте перший файл, і демо зникне." : `${dm(base.first)} ${base.first.slice(0, 4)} – ${dm(base.last)} ${base.last.slice(0, 4)}`}</p><p class="s" style="margin-top:10px">${st === "ok" ? "Дані зберігаються приватно в цій сторінці." : st === "wait" ? "З'єднуюся зі сховищем…" : "Сховище недоступне: увійдіть у Claude. Файл можна переглянути, але не зберегти."}</p>${st === "ok" ? `<p class="s" style="margin:10px 0" id="sync" role="status">${esc(syncMsg)}</p><button class="pill" id="syncnow">Оновити зараз</button>` : ""}</div>
   <div class="c"><h2>Завантажити продажі з каси</h2><label class="drop" id="drop" style="margin-top:14px"><input type="file" id="file" accept=".csv,.xlsx,.xls,.txt,.tsv"><b>Оберіть файл CSV або Excel</b><span class="s">або перетягніть його сюди. Підійде звіт «Продажі по товарах» або «Чеки».</span></label><p class="msg" id="imsg" role="status">${esc(m?.msg || "")}</p></div></div>
   <div id="map"></div>
-  <div class="g gh"><div class="c"><h2>Як підключити касу</h2><ol><li>На комп'ютері з «Підкова MagicPot» запустіть файл <b>Vyvantazhyty-prodazhi.bat</b>. Він лише читає базу.</li><li>Поруч з'явиться файл <b>prodazhi_….csv</b>. Завантажте його тут.</li><li>Перевірте, чи збігається виручка зі Z-звітом, і збережіть.</li><li>Повторюйте після закриття каси. День, завантажений повторно, замінюється, а не подвоюється.</li></ol></div>
+  <div class="g gh"><div class="c"><h2>Як підключити касу</h2><ol><li>На комп'ютері з «Підкова MagicPot» запустіть файл <b>Vyvantazhyty-prodazhi.bat</b>. Він лише читає базу.</li><li>Поруч з'явиться файл <b>prodazhi_….csv</b>. Завантажте його тут.</li><li>Перевірте, чи збігається виручка зі Z-звітом, і збережіть.</li><li>День, завантажений повторно, замінюється, а не подвоюється.</li><li>Щоб не робити цього вручну, один раз запустіть на касі <b>Uvimknuty-avto.bat</b>: щодня о 00:00 продажі надходитимуть самі.</li></ol></div>
   <div class="c"><div class="hd"><h2>Лист у підтримку каси</h2><button class="pill" style="background:var(--soft)" id="copy">Копіювати</button></div><p class="s" style="white-space:pre-line">${esc(LETTER)}</p></div></div>
   <div class="c"><h2>Налаштування</h2><form class="f" id="nf" style="margin-top:12px"><label>Назва кав'ярні<input class="in" id="nm" maxlength="60" value="${esc(meta.name)}"></label><button class="go" ${db ? "" : "disabled"}>Зберегти назву</button>${isDemo ? "" : `<button type="button" class="pill" style="background:var(--soft)" id="wipe">Видалити всі продажі</button>`}</form><p class="msg" id="nmsg" role="status"></p></div>`;
+  if ($("#syncnow")) $("#syncnow").onclick = () => sync(true);
   $("#file").onchange = e => e.target.files[0] && load(e.target.files[0]);
   const dr = $("#drop"); dr.ondragover = e => { e.preventDefault(); dr.classList.add("on"); }; dr.ondragleave = () => dr.classList.remove("on"); dr.ondrop = e => { e.preventDefault(); dr.classList.remove("on"); e.dataTransfer.files[0] && load(e.dataTransfer.files[0]); };
   $("#copy").onclick = async e => { const b = e.target; try { await navigator.clipboard.writeText(LETTER); b.textContent = "Скопійовано"; } catch { b.textContent = "Виділіть текст вручну"; } };
@@ -302,6 +303,39 @@ function preview() {
   if ($("#save")) $("#save").onclick = () => save(rows, ds);
 }
 const retry = async (f, n = 0) => { try { return await f(); } catch (e) { if (n < 6 && ["resource_exhausted", "unavailable"].includes(e?.code)) { await new Promise(r => setTimeout(r, 800 * 2 ** n)); return retry(f, n + 1); } throw e; } };
+/* ---------- автоматичне надходження з каси ----------
+   Каса о 00:00 надсилає зашифровані дні у Google Форму; панель забирає нові рядки таблиці через Google Sheets власника.
+   Адреса таблиці, ключ і останній прочитаний рядок лежать у meta/sync, доступному лише власнику. */
+let syncMsg = "", syncAt = 0, syncing = false;
+const say = t => { syncMsg = t; if ($("#sync")) $("#sync").textContent = t; };
+async function sync(force) {
+  if (!db || syncing || S.busy || (!force && Date.now() - syncAt < 30 * 60000)) return;
+  syncing = true; syncAt = Date.now(); let days = 0;
+  try {
+    const ref = db.doc("meta/sync"), c = { ...((await ref.get()).data() || {}) };
+    if (!c.key) { say("Автоматичне оновлення ще не ввімкнено."); return; }
+    say("Перевіряю нові дані з каси…");
+    const mcp = await window.claude.use("mcp"); if (!mcp) { say("Автоматичне оновлення працює лише у Claude, коли ви увійшли у свій акаунт."); return; }
+    const N0 = 40; let from = c.row || 2, first = !!c.row;
+    for (let guard = 0; guard < 200; guard++) {
+      let p = (await mcp.callTool("Google Sheets", "get_values", { spreadsheetId: c.sheet, range: `A${from}:B${from + N0 - 1}` })).payload;
+      if (typeof p === "string") p = JSON.parse(p);
+      const v = (p?.values || []).map(r => String((r || []).find(x => String(x).startsWith("K1.")) || ""));
+      if (first) { first = false; if ((v[0] || "").slice(-24) !== c.sig) { from = 2; c.row = 0; c.sig = ""; continue; } v[0] = ""; }
+      const got = new Map();
+      for (const t of v) if (t) try { const o = await D.open(t, c.key); if (/^\d{4}-\d\d-\d\d$/.test(o.d) && o.rows.length) { got.set(o.d, o.rows); c.last = o.at; } } catch {}
+      for (const [d, l] of got) { await retry(() => db.doc("sales/" + d).set(D.pack(d, l))); days++; }
+      const end = v.findLastIndex(Boolean);
+      if (end >= 0) { c.row = from + end; c.sig = v[end].slice(-24); await retry(() => ref.set({ sheet: c.sheet, key: c.key, row: c.row, sig: c.sig, last: c.last || "" })); }
+      if (v.length < N0) break; from += N0;
+    }
+    const t = c.last ? new Date(c.last) : null;
+    say(t ? `Останні дані з каси: ${dm(D.iso(t))} о ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}.${days ? ` Оновлено днів: ${days}.` : ""}` : "Каса ще нічого не надсилала.");
+  } catch (e) {
+    say(e?.code === "server_not_connected" ? "Підключіть Google Sheets у налаштуваннях Claude: Конектори." : /consent|denied|permission/.test(e?.code || "") ? "Дозвольте панелі читати Google Таблиці й натисніть «Оновити зараз»." : "Не вдалося отримати дані з каси. Натисніть «Оновити зараз» трохи пізніше.");
+  } finally { syncing = false; }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && dbState === "ok") sync(); });
 async function save(rows, ds) {
   const b = $("#save"); b.disabled = true; S.busy = true; let k = 0;
   try {
@@ -395,7 +429,7 @@ h?.ready?.(d => { if (d?.s) { Object.assign(S, d.s); rebuild(); render(); put(d.
     const now = new Set(s.docs.map(x => x.id)); for (const k of cache.keys()) if (!now.has(k)) cache.delete(k);
     for (const x of s.docs) { const v = x.data(); if (cache.get(x.id)?.v !== v) try { cache.set(x.id, { v, r: D.unpack(v) }); } catch {} }
     real = [...cache.values()].flatMap(c => c.r);
-    if (!s.metadata.fromCache) { clearTimeout(slow); dbState = "ok"; } refresh();
+    if (!s.metadata.fromCache) { clearTimeout(slow); if (dbState !== "ok") { dbState = "ok"; setTimeout(sync, 500); } } refresh();
   }, fail);
   db.collection("expenses").onSnapshot(s => { realExp = s.docs.map(x => ({ id: x.id, ...x.data() })); refresh(); }, fail);
   db.doc("meta/main").onSnapshot(s => { const v = s.data() || {}; let c = []; try { c = JSON.parse(v.costs || "[]"); } catch {} meta = { name: v.name || "", costs: c }; refresh(); }, fail);
