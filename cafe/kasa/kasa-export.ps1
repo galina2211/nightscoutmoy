@@ -43,9 +43,10 @@ function Send-Panel($csv, $full) {
   # один пакет: кілька цілих днів, до 900 рядків (Google приймає щонайменше 28 тисяч символів)
   $packs = New-Object Collections.ArrayList; $cur = $null; $size = 0
   foreach ($d in @($groups.Keys)) { if ($null -eq $cur -or $size + $groups[$d].Count -gt 900) { $cur = New-Object Collections.ArrayList; [void]$packs.Add($cur); $size = 0 }; [void]$cur.Add($d); $size += $groups[$d].Count }
-  $done = 0
+  $done = 0; $next = $null
   foreach ($pack in $packs) {
-    $d = $pack[0]; $body = New-Object Collections.Generic.List[string]; $body.Add($csv[0]); foreach ($x in $pack) { $body.AddRange($groups[$x]) }
+    # перший рядок: з якого дня пакет повний, щоб панель прибрала дні, яких у касі вже немає
+    $d = $pack[0]; if ($next) { $d = $next }; $next = [datetime]::ParseExact($pack[$pack.Count - 1], 'yyyy-MM-dd', $null).AddDays(1).ToString('yyyy-MM-dd'); $body = New-Object Collections.Generic.List[string]; $body.Add($csv[0]); foreach ($x in $pack) { $body.AddRange($groups[$x]) }
     $token = Protect-Text ("$d`n$now`n" + ($body -join "`n")) $p.key
     if ($token.Length -gt 28000) { throw "День $d завеликий для відправлення." }
     $res = Invoke-WebRequest -Uri ($a.Groups[1].Value -replace '&amp;', '&') -Method Post -Body @{ ('entry.' + $m.Groups[1].Value) = $token } -UseBasicParsing -TimeoutSec 60
@@ -258,8 +259,12 @@ Write-Host 'Базу відкрито, читаю продажі...'
 function Export-XE {
   $name = & $clean 'c.text' 250; $group = & $clean 't.text' 250; $card = & $clean 'd.text' 50
   $n = { param($f) "coalesce($f,0)" }
+  # день продажу: коли чек відкрили. Каса ставить чеку дату закриття, тож учорашній незакритий чек інакше потрапив би в сьогодні.
+  # Продажі після опівночі (до 5:00) лишаються в дні зміни.
+  $made = 'cast(i.lastcreate as date)'
+  $day = "case when i.lastcreate is null or $made>i.iddate or $made<i.iddate-3 then i.iddate when extract(hour from i.lastcreate)<5 and j.iddateopen=$made-1 then j.iddateopen else $made end"
   $raw = Invoke-Sql $cfg @"
-select '~'||coalesce(l.idcommodity,0)||';'||i.iddate||';'||coalesce(extract(hour from i.lastcreate)||':'||lpad(extract(minute from i.lastcreate),2,'0'),'')||';'||i.idkey||';'||$(& $n 'i.idsave')||';'||$(& $n 'i.saleamount')||';'||$(& $n 'i.invoicediscount')||';'||
+select '~'||coalesce(l.idcommodity,0)||';'||($day)||';'||coalesce(extract(hour from i.lastcreate)||':'||lpad(extract(minute from i.lastcreate),2,'0'),'')||';'||i.idkey||';'||$(& $n 'i.idsave')||';'||$(& $n 'i.saleamount')||';'||$(& $n 'i.invoicediscount')||';'||
  $name||';'||$group||';'||$(& $n 'l.quantity')||';'||$(& $n 'l.quantityback')||';'||$(& $n 'l.saleprice')||';'||$(& $n 'l.salepricedoc')||';'||$(& $n 'l.salepricediscount')||';'||$(& $n 'l.quantityfactor')||';'||
  $card||';'||right(trim(coalesce(d.phone,'')),4)||';'||coalesce(l.isgo,-1)||';'||iif(trim(coalesce(l.xf_reason,''))='',0,1)||';'||iif(l.idparent is null or l.idparent=l.idkey or l.idparent=0,0,1)||';'||coalesce(i.idcashjornal,0)||';'||iif(l.idkey is null,0,1)||';'||(coalesce(i.bankamount1,0)+coalesce(i.bankamount2,0))||';'||iif(coalesce(i.idcustomer,0)=0,0,1)
 from invoice03 i
@@ -267,6 +272,7 @@ from invoice03 i
  left join commodity c on c.idkey=l.idcommodity
  left join commoditytree t on t.idkey=c.idcommoditytree
  left join discountcard d on d.idkey=i.iddiscountcard
+ left join cashjornal j on j.idkey=i.idcashjornal
 where i.iddate>=current_date-$Days
 order by i.iddate,i.idkey,l.idkey;
 "@
@@ -288,7 +294,7 @@ order by i.iddate,i.idkey,l.idkey;
   # які статуси чеків каса вважає продажем: сума чеків зміни має дорівнювати готівці + картці
   $cash = @{}
   $drawer = @{}
-  foreach ($x in (Invoke-Sql $cfg "select '~'||idkey||';'||(coalesce(amountsale,0)+coalesce(amountcreditcard,0))||';'||coalesce(amountnopay,0)||';'||coalesce(amountcreditcard,0)||';'||coalesce(amountsale,0) from cashjornal where iddateopen>=current_date-$Days;")) { $p = $x.Split(';'); $cash[$p[0]] = @((& $num $p[1]), (& $num $p[2])); $drawer[$p[0]] = @((& $num $p[3]), (& $num $p[4])) }
+  foreach ($x in (Invoke-Sql $cfg "select '~'||idkey||';'||(coalesce(amountsale,0)+coalesce(amountcreditcard,0))||';'||coalesce(amountnopay,0)||';'||coalesce(amountcreditcard,0)||';'||coalesce(amountsale,0)||';'||coalesce(iddateopen,'') from cashjornal where iddateopen>=current_date-$Days;")) { $p = $x.Split(';'); $cash[$p[0]] = @((& $num $p[1]), (& $num $p[2])); $drawer[$p[0]] = @((& $num $p[3]), (& $num $p[4]), $p[5]) }
   $good = @('-1', '1'); $bestSet = -1; $script:shiftText = ''
   foreach ($set in @(@('-1', '1'), @('-1', '1', '2'), @('-1', '1', '0'), @('-1', '1', '2', '0'))) {
     $acc = @{}; foreach ($x in $sums.Keys) { if ($set -contains $stat[$x]) { $acc[$shiftOf[$x]] = [double]$acc[$shiftOf[$x]] + $sums[$x] } }
@@ -301,6 +307,10 @@ order by i.iddate,i.idkey,l.idkey;
   $pc = @{}; $pg = @{}; $n0 = 0; $n1 = 0
   foreach ($x in $sums.Keys) { if ($good -contains $stat[$x]) { $s = $shiftOf[$x]; $pc[$s] = [double]$pc[$s] + $pay[$x][0]; $pg[$s] = [double]$pg[$s] + $sums[$x] - $pay[$x][0] - $pay[$x][1] } }
   foreach ($x in $drawer.Keys) { if ($pc.ContainsKey($x)) { $n0++; if ([Math]::Abs($pc[$x] - $drawer[$x][0]) -le 1 -and [Math]::Abs($pg[$x] - $drawer[$x][1]) -le 1) { $n1++ } } }
+  $off = @{}; $bad = @{}; $dayOf = @{}; foreach ($l in $lines) { if ($good -contains $l.Save -and $l.Sum -gt 0) { $dayOf[$l.R] = $l.D } }
+  foreach ($x in $dayOf.Keys) { $s = $shiftOf[$x]; if ($drawer.ContainsKey($s)) { $off[$s] = 1; if ($dayOf[$x] -ne $drawer[$s][2]) { $bad[$s] = [double]$bad[$s] + $sums[$x] } } }
+  $script:dayText = "$($off.Count - $bad.Count) з $($off.Count)"; $report += "дні: змін, у яких усі чеки того самого дня: $($script:dayText)"
+  foreach ($s in @($bad.Keys | Sort-Object { $drawer[$_][2] } | Select-Object -Last 12)) { $report += "  зміна від $($drawer[$s][2]): чеки іншого дня на $([Math]::Round($bad[$s], 2))" }
   $script:payText = "$n1 з $n0"; $report += "картка і готівка: змін збіглося $n1 з $n0"
   $all = $lines; $save = @{}; foreach ($l in $all) { $save[$l.Save] = 1 + $save[$l.Save] }
   $lines = @($lines | Where-Object { $good -contains $_.Save })
@@ -388,7 +398,7 @@ order by i.iddate,i.idkey,l.idkey;
   }
 
   # контроль: лише підсумки, без страв і гостей
-  $t = @("версія 7; днів: $Days; чеків: $($sums.Count); рядків: $($lines.Count); формула: $best; пропущено: $($applied -join ', '); статуси: $($good -join ','); змін збіглося: $($script:shiftText); повернення: $([Math]::Round($backs, 2)); підігнано: $([Math]::Round($moved, 2)); без страв: $([Math]::Round($bare, 2)); не враховано чеків на: $([Math]::Round($open, 2))") + $report
+  $t = @("версія 8; днів: $Days; чеків: $($sums.Count); рядків: $($lines.Count); формула: $best; пропущено: $($applied -join ', '); статуси: $($good -join ','); змін збіглося: $($script:shiftText); повернення: $([Math]::Round($backs, 2)); підігнано: $([Math]::Round($moved, 2)); без страв: $([Math]::Round($bare, 2)); не враховано чеків на: $([Math]::Round($open, 2))") + $report
   $t += 'IDSAVE (рядків): ' + (($save.Keys | ForEach-Object { "$_=$($save[$_])" }) -join ', ')
   $with = @($lines | Where-Object { $null -ne $memo[$_.Id] }).Count; $t += "рядків із собівартістю: $with"
   $t += 'дата; у файлі; за сумами чеків'
@@ -438,6 +448,7 @@ if ($Auto -or $Setup) {
     try { Install-Daily } catch { Fail "Дані надіслано, але автозапуск не ввімкнувся: $_" }
     Write-Host ''; Write-Host "Готово: надіслано днів: $sent. Щодня о 00:00 каса надсилатиме продажі сама." -ForegroundColor Green
     if ($isXE) {
+      Write-Host "Дні збігаються зі змінами: $dayText."
       Write-Host "Картка і готівка: змін збіглося $payText. Останні дні:"
       foreach ($d in @($byDay.Keys | Select-Object -Last 5)) { $x = $payDay[$d]; Write-Host ("  {0}   готівка {1:N2}   картка {2:N2}   на клієнта {3:N2}" -f $d, ($byDay[$d] - $x[0] - $x[1]), $x[0], $x[1]) }
     }

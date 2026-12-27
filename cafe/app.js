@@ -338,8 +338,8 @@ async function sync(force) {
       const v = (p?.values || []).map(r => String((r || []).find(x => String(x).startsWith("K1.")) || ""));
       if (first) { first = false; if ((v[0] || "").slice(-24) !== c.sig) { from = 2; c.row = 0; c.sig = ""; continue; } v[0] = ""; }
       const got = new Map();
-      for (const t of v) if (t) try { const o = await D.open(t, c.key); const m = new Map(); for (const r of o.rows) { if (!m.has(r.d)) m.set(r.d, []); m.get(r.d).push(r); } for (const [d, l] of m) got.set(d, l); if (m.size) c.last = o.at; } catch {}
-      for (const [d, l] of got) { await retry(() => db.doc("sales/" + d).set(D.pack(d, l))); days++; }
+      for (const t of v) if (t) try { const o = await D.open(t, c.key); const m = new Map(); for (const r of o.rows) { if (!m.has(r.d)) m.set(r.d, []); m.get(r.d).push(r); } if (m.size) { const top = [...m.keys()].sort().at(-1); if (/^\d{4}-\d\d-\d\d$/.test(o.d) && o.d <= top && D.diff(o.d, top) < 400) for (const d of D.range(o.d, top)) got.set(d, m.get(d) || null); c.last = o.at; } } catch {}
+      for (const [d, l] of got) if (l) { await retry(() => db.doc("sales/" + d).set(D.pack(d, l))); days++; } else if (!isDemo && base.by.has(d)) await retry(() => db.doc("sales/" + d).delete());
       const end = v.findLastIndex(Boolean);
       if (end >= 0) { c.row = from + end; c.sig = v[end].slice(-24); await retry(() => ref.set({ sheet: c.sheet, key: c.key, row: c.row, sig: c.sig, last: c.last || "" })); }
       if (v.length < N0) break; from += N0;
