@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Каса лояльності</title><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1d0a0d"><link rel="icon" href="/icon-192.png"><link rel="stylesheet" href="/style.css"></head>
+<body><div id="app">
+<form class="body pad" id="login" hidden><h1>Вхід для персоналу</h1><label>Логін<input id="llogin" autocomplete="username" autocapitalize="none" required></label><label>Пароль<input id="lpass" type="password" autocomplete="current-password" required></label><button class="btn">Увійти</button></form>
+<div class="body" id="cash" hidden>
+ <div class="scan"><div class="view"><video id="vid" playsinline muted hidden></video><span id="vhint">Наведіть на QR-код гостя</span></div><button class="btn sun" id="cam">Сканувати</button></div>
+ <div class="pad"><div id="ticket" hidden></div><div class="pad" id="finder">
+  <label>Або знайдіть за іменем чи останніми цифрами номера<input id="search" autocomplete="off"></label><div id="found"></div>
+  <form class="pad" id="fnew"><h2>Новий гість</h2><div class="two"><label>Ім'я<input id="nname" maxlength="40" autocomplete="off" required></label><label>Телефон<input id="nphone" type="tel" autocomplete="off" required></label></div><button class="btn alt">Видати картку</button></form>
+ </div><hr><div class="split"><small id="whoami"></small><button class="text" id="out">Вийти</button></div></div></div>
+<div class="body" id="own" hidden><div class="pad"><h1 id="oname"></h1><p class="warn" id="nosms" hidden>SMS не налаштовано: нові гості не можуть увійти самі. Див. README.</p><div class="figs" id="figs"></div>
+ <form class="pad" id="fpromo"><h2>Надіслати акцію</h2><div class="chips" id="tpl"></div><label>Заголовок<input id="ptitle" maxlength="60" required></label><label>Повідомлення<textarea id="ptext" rows="3" maxlength="240" required></textarea></label><label>Кому<select id="paud"><option value="all">Усім гостям</option><option value="sleep">Хто не був тиждень і довше</option><option value="almost">Кому лишився один штамп</option></select></label><button class="btn" id="psend">Надіслати</button><small>У застосунку акцію побачать усі з цього списку. Сповіщення на телефон отримають лише ті, хто на них погодився.</small></form>
+ <div id="sent"></div><hr>
+ <h2>Гості</h2><label>Ім'я або номер<input id="gq" autocomplete="off"></label><div id="glist"></div><hr>
+ <h2>Працівники</h2><div id="slist"></div><form class="pad" id="fstaff"><div class="two"><label>Ім'я<input id="sname" maxlength="40" autocomplete="off" required></label><label>Логін<input id="slogin" maxlength="40" autocomplete="off" autocapitalize="none" required></label></div><label>Пароль, від 8 символів<input id="spass" type="password" minlength="8" autocomplete="new-password" required></label><button class="btn alt">Додати баристу</button><small>Той самий логін із новим паролем змінить пароль.</small></form><hr>
+ <h2>Плакат на касу</h2><p class="soft">Гість сканує його камерою й відкриває свою картку.</p><button class="btn alt" id="print">Надрукувати плакат</button><hr>
+ <form class="pad" id="fshop"><h2>Налаштування</h2><label>Назва<input id="s_name" maxlength="40" required></label><label>Подарунок<input id="s_reward" maxlength="40" required></label><label>Штампів до подарунка<input id="s_need" type="number" min="2" max="15" required></label><div class="two"><label>Срібло з візиту №<input id="s_silverAt" type="number" min="1" max="999" required></label><label>Знижка срібла, %<input id="s_silverPct" type="number" min="0" max="90" required></label><label>Золото з візиту №<input id="s_goldAt" type="number" min="2" max="999" required></label><label>Знижка золота, %<input id="s_goldPct" type="number" min="0" max="90" required></label></div><label>Контакт щодо даних (пошта чи телефон)<input id="s_contact" maxlength="100"></label><button class="btn">Зберегти</button></form>
+</div></div>
+<nav id="nav" hidden><button data-tab="cash">Каса</button><button data-tab="own">Керування</button></nav></div>
+<div id="poster"><h1 id="pname"></h1><p id="ppitch"></p><div id="pqr"></div><p>Наведіть камеру телефона</p></div>
+<div id="toast" role="status" hidden><span></span><button hidden>Скасувати</button></div>
+<script src="/vendor/qrcode.js"></script><script src="/vendor/jsQR.js"></script><script type="module" src="/staff.js"></script></body></html>
