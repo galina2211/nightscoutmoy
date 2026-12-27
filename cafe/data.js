@@ -1,6 +1,6 @@
 "use strict";
 /* Чиста логіка: розбір вивантажень каси, агрегація, демо-дані. Без DOM.
-   Рядок продажу: {d:'РРРР-ММ-ДД', h:година|null, o:чек|null, i:товар, c:категорія, q, a:сума після знижки, s:знижка, k:собівартість рядка|null, g:гість|null, p:4 цифри тел., b:карткою, w:на клієнта; b і w є, лише якщо каса їх передала} */
+   Рядок продажу: {d:'РРРР-ММ-ДД', h:година|null, o:чек|null, i:товар, c:категорія, q, a:сума після знижки, s:знижка, k:собівартість рядка|null, g:гість|null, p:4 цифри тел., b:карткою, w:на рахунок (у цій кав'ярні так закривають їжу персоналу); b і w є, лише якщо каса їх передала} */
 const D = (() => {
   const pad = n => String(n).padStart(2, "0");
   const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -55,7 +55,7 @@ const D = (() => {
     ["guest", "Гість", /гіст|гост|клієнт|клиент|customer|client|guest/i],
     ["phone", "Телефон гостя", /телеф|phone|моб/i],
     ["card", "Оплачено карткою, ₴", /^(карткою|безготів|card)/i],
-    ["owed", "Записано на клієнта, ₴", /^на рахунок/i],
+    ["owed", "Записано на персонал, ₴", /^на рахунок/i],
   ];
   function guess(rows) {
     let best = { head: 0, map: {}, n: -1 };
@@ -102,7 +102,7 @@ const D = (() => {
   // Стисле зберігання: один документ на день
   function pack(d, rows) {
     const t = [], ix = new Map(), id = s => { if (s == null) return -1; if (!ix.has(s)) { ix.set(s, t.length); t.push(s); } return ix.get(s); };
-    const l = rows.map(r => [r.h ?? -1, id(r.o), id(r.i), id(r.c), r.q, r.a, r.s, r.k, id(r.g), id(r.p || null), ...(r.b == null ? [] : [r.b, r.w])]);
+    const l = rows.map(r => [r.h ?? -1, id(r.o), id(r.i), id(r.c), r.q, r.a, r.s, r.k, id(r.g), id(r.p || null), ...(r.b == null && !r.w ? [] : [r.b ?? null, r.w || 0])]);
     return { d, t, l: JSON.stringify(l) };
   }
   function unpack(x) {
@@ -110,15 +110,28 @@ const D = (() => {
     return JSON.parse(x.l).map(l => ({ d: x.d, h: l[0] < 0 ? null : l[0], o: s(l[1]), i: s(l[2]), c: s(l[3]), q: l[4], a: l[5], s: l[6], k: l[7], g: s(l[8]), p: s(l[9]) || "", ...(l.length > 10 ? { b: l[10], w: l[11] } : {}) }));
   }
 
+  // Собівартість рядка; ціна з каси, що понад удвічі більша за ціну продажу, це помилка в рецепті (наприклад, грами замість літрів)
+  const isOdd = (r, costs) => costs.get(r.i) == null && r.k != null && r.a + r.s > 0 && r.k > (r.a + r.s) * 2;
+  const costOf = (r, costs) => costs.get(r.i) != null ? costs.get(r.i) * r.q : isOdd(r, costs) ? null : r.k;
+  // Їжа персоналу окремо від продажів: у виручку не входить, продукти рахуються за собівартістю
+  function split(rows, costs) {
+    const sales = [], staff = new Map();
+    for (const r of rows) {
+      if (!(r.w > 0)) { sales.push(r); continue; }
+      const p = r.a > 0 ? Math.min(1, r.w / r.a) : 1, x = staff.get(r.d) || { a: 0, k: 0, orders: new Set() };
+      staff.set(r.d, x); x.a += r.w; x.k += (costOf(r, costs) || 0) * p; if (r.o) x.orders.add(r.o);
+      if (p < .999) sales.push({ ...r, a: r.a - r.w, q: r.q * (1 - p), s: r.s * (1 - p), k: r.k == null ? null : r.k * (1 - p), w: 0 });
+    }
+    return { sales, staff };
+  }
+
   function agg(byDay, days, costs) {
     const x = { rev: 0, qty: 0, disc: 0, cost: 0, known: 0, items: new Map(), cats: new Map(), hours: Array(24).fill(0), hOrders: Array.from({ length: 24 }, () => new Set()), day: {}, orders: new Set(), guests: new Set(), odd: new Set(), card: 0, owed: 0, paid: 0, noOrder: 0, noHour: 0, lines: 0 };
     for (const d of days) {
       let rev = 0; const os = new Set(); let cost = 0, known = 0, qty = 0, disc = 0, card = 0, owed = 0, paid = 0;
       for (const r of byDay.get(d) || []) {
-        const unit = costs.get(r.i), full = r.a + r.s;
-        // собівартість із каси, що понад удвічі більша за ціну, це помилка в рецепті (наприклад, грами замість літрів)
-        const odd = unit == null && r.k != null && full > 0 && r.k > full * 2, k = unit != null ? unit * r.q : odd ? null : r.k;
-        if (odd) x.odd.add(r.i);
+        const k = costOf(r, costs);
+        if (isOdd(r, costs)) x.odd.add(r.i);
         if (r.b != null) { card += r.b; owed += r.w; paid += r.a; }
         x.lines++; rev += r.a; qty += r.q; disc += r.s;
         if (k != null) { cost += k; known += r.a; }
@@ -202,6 +215,6 @@ const D = (() => {
     const [d, at, ...l] = text.split("\n"), t = l.map(x => x.split(";")), g = guess(t);
     return { d, at, rows: parse(t, g.head, g.map, d).rows };
   }
-  return { open, iso, toDate, add, diff, range, num, when, FIELDS, guess, parse, pack, unpack, agg, spend, demo };
+  return { open, split, iso, toDate, add, diff, range, num, when, FIELDS, guess, parse, pack, unpack, agg, spend, demo };
 })();
 if (typeof module !== "undefined") module.exports = D;

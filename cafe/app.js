@@ -23,12 +23,13 @@ let dem = null;
 function rebuild() {
   isDemo = !real.length;
   if (isDemo) dem ||= D.demo(D.iso(new Date()));
-  const rows = isDemo ? dem.rows : real, exp = isDemo ? dem.exp : realExp;
+  const costs = new Map(isDemo ? [] : meta.costs), { sales: rows, staff } = D.split(isDemo ? dem.rows : real, costs);
+  const exp = isDemo ? dem.exp : [...realExp, ...[...staff].filter(([, x]) => x.k > 0).map(([d, x]) => ({ d, cat: "Харчування персоналу", sup: "Продукти за собівартістю", a: x.k }))];
   const by = new Map();
   for (const r of rows) { let a = by.get(r.d); if (!a) by.set(r.d, a = []); a.push(r); }
   const ds = [...by.keys()].sort();
   const wasLast = base && S.end === base.last && base.demo === isDemo;
-  base = { rows, exp, by, first: ds[0], last: ds.at(-1), costs: new Map(isDemo ? [] : meta.costs), demo: isDemo };
+  base = { rows, exp, by, first: ds[0], last: ds.at(-1), costs, staff, saved: new Set(isDemo ? [] : real.map(r => r.d)), demo: isDemo };
   if (!S.end || wasLast || S.end > base.last || S.end < base.first) S.end = base.last;
   base.guests = guests();
 }
@@ -126,18 +127,20 @@ function drift() {
   for (const k of new Set([...w.items.keys(), ...p.items.keys()])) { const now = w.items.get(k)?.q || 0, was = p.items.get(k)?.q || 0; if (was >= 10) r.push({ i: k, now, was, c: (now - was) / was }); }
   return r.sort((a, b) => a.c - b.c);
 }
-const cashOf = x => x.paid - x.card - x.owed;
+const cashOf = x => x.paid - x.card;
+const staffOf = days => days.reduce((s, d) => { const x = base.staff.get(d); if (x) { s.a += x.a; s.k += x.k; s.n += x.orders.size; } return s; }, { a: 0, k: 0, n: 0 });
+const staffNote = days => { const x = staffOf(days); return x.a ? `<p class="s" style="margin-top:12px"><b>Персонал: ${G(x.a)}</b> за цінами меню, чеків: ${N(x.n)}. У виручку не входить; продукти на ${G(x.k)} за собівартістю враховано у витратах.</p>` : ""; };
 function payBlock() {
   if (isDemo) return "";
-  if (!cur.paid) return `<div class="c" style="margin-bottom:14px"><h2>Готівка і картка</h2><p class="s" style="margin-top:6px">За ці дні каса ще не передала спосіб оплати. Запустіть на касі Uvimknuty-avto з нового архіву.</p></div>`;
-  const l = [["Готівка", cashOf(cur), cashOf(prv), "var(--redtx)"], ["Картка", cur.card, prv.card, "var(--bar)"], ["На клієнта", cur.owed, prv.owed, "var(--car)"]].filter((x, i) => i < 2 || x[1] || x[2]);
+  if (!cur.paid) return `<div class="c" style="margin-bottom:14px"><h2>Готівка і картка</h2><p class="s" style="margin-top:6px">За ці дні каса ще не передала спосіб оплати. Запустіть на касі Uvimknuty-avto з нового архіву.</p>${staffNote(per.days)}</div>`;
+  const l = [["Готівка", cashOf(cur), cashOf(prv), "var(--redtx)"], ["Картка", cur.card, prv.card, "var(--bar)"]];
   return `<div class="c" style="margin-bottom:14px"><h2>Готівка і картка</h2><div style="display:flex;gap:2px;height:16px;margin:14px 0" aria-hidden="true">${l.filter(x => x[1] > 0).map(x => `<i style="flex:${x[1]} 0 0;background:${x[3]};border-radius:4px"></i>`).join("")}</div>
-  <div class="g g3" style="margin:0">${l.map(x => `<div><div class="l"><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${x[3]}"></i>${x[0]}</div><div class="v">${G(x[1])}</div><div class="s">${P(x[1] / cur.paid)} від виручки${prv.paid ? `, ${prevName().toLowerCase()} ${G(x[2])} ${delta(x[1], x[2])}` : ""}</div></div>`).join("")}</div>${cur.paid < cur.rev - 1 ? `<p class="s" style="margin-top:10px">Спосіб оплати відомий для ${P(cur.paid / cur.rev)} виручки.</p>` : ""}</div>`;
+  <div class="g g3" style="margin:0">${l.map(x => `<div><div class="l"><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${x[3]}"></i>${x[0]}</div><div class="v">${G(x[1])}</div><div class="s">${P(x[1] / cur.paid)} від виручки${prv.paid ? `, ${prevName().toLowerCase()} ${G(x[2])} ${delta(x[1], x[2])}` : ""}</div></div>`).join("")}</div>${cur.paid < cur.rev - 1 ? `<p class="s" style="margin-top:10px">Спосіб оплати відомий для ${P(cur.paid / cur.rev)} виручки.</p>` : ""}${staffNote(per.days)}</div>`;
 }
 function payTable(days, a) {
-  const l = days.filter(d => a.day[d].paid).reverse(); if (isDemo || !l.length) return "";
-  const row = (n, x) => `<td>${n}</td><td>${G(cashOf(x))}</td><td>${G(x.card)}</td><td>${G(x.owed)}</td><td><b>${G(x.paid)}</b></td>`;
-  return `<div class="c" style="margin-bottom:14px"><h2>Готівка і картка по днях</h2><p class="s" style="margin:4px 0 10px">Картку звіряйте з терміналом, готівку зі скринькою. Дата за датою чека.</p><div class="scroll"><table><thead><tr><th>День</th><th>Готівка</th><th>Картка</th><th>На клієнта</th><th>Разом</th></tr></thead><tbody>${l.map(d => `<tr>${row(dm(d), a.day[d])}</tr>`).join("")}<tr>${row("<b>Разом</b>", a)}</tr></tbody></table></div></div>`;
+  const l = days.filter(d => a.day[d].paid || base.staff.get(d)).reverse(); if (isDemo || !l.length) return "";
+  const row = (n, x, ds) => `<td>${n}</td><td>${x.paid ? G(cashOf(x)) : "—"}</td><td>${x.paid ? G(x.card) : "—"}</td><td><b>${G(x.rev)}</b></td><td>${G(staffOf(ds).a)}</td>`;
+  return `<div class="c" style="margin-bottom:14px"><h2>Готівка і картка по днях</h2><p class="s" style="margin:4px 0 10px">Картку звіряйте з терміналом, готівку зі скринькою. Чек рахується в той день, коли його відкрили. Персонал у виручку не входить.</p><div class="scroll"><table><thead><tr><th>День</th><th>Готівка</th><th>Картка</th><th>Виручка</th><th>Персонал</th></tr></thead><tbody>${l.map(d => `<tr>${row(dm(d), a.day[d], [d])}</tr>`).join("")}<tr>${row("<b>Разом</b>", a, days)}</tr></tbody></table></div></div>`;
 }
 function home() {
   const T = last14(), dd = D.agg(base.by, T, base.costs).day, gr = x => x.known - x.cost;
@@ -339,7 +342,7 @@ async function sync(force) {
       if (first) { first = false; if ((v[0] || "").slice(-24) !== c.sig) { from = 2; c.row = 0; c.sig = ""; continue; } v[0] = ""; }
       const got = new Map();
       for (const t of v) if (t) try { const o = await D.open(t, c.key); const m = new Map(); for (const r of o.rows) { if (!m.has(r.d)) m.set(r.d, []); m.get(r.d).push(r); } if (m.size) { const top = [...m.keys()].sort().at(-1); if (/^\d{4}-\d\d-\d\d$/.test(o.d) && o.d <= top && D.diff(o.d, top) < 400) for (const d of D.range(o.d, top)) got.set(d, m.get(d) || null); c.last = o.at; } } catch {}
-      for (const [d, l] of got) if (l) { await retry(() => db.doc("sales/" + d).set(D.pack(d, l))); days++; } else if (!isDemo && base.by.has(d)) await retry(() => db.doc("sales/" + d).delete());
+      for (const [d, l] of got) if (l) { await retry(() => db.doc("sales/" + d).set(D.pack(d, l))); days++; } else if (base.saved.has(d)) await retry(() => db.doc("sales/" + d).delete());
       const end = v.findLastIndex(Boolean);
       if (end >= 0) { c.row = from + end; c.sig = v[end].slice(-24); await retry(() => ref.set({ sheet: c.sheet, key: c.key, row: c.row, sig: c.sig, last: c.last || "" })); }
       if (v.length < N0) break; from += N0;
