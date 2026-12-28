@@ -324,6 +324,8 @@ const retry = async (f, n = 0) => { try { return await f(); } catch (e) { if (n 
 /* ---------- автоматичне надходження з каси ----------
    Каса о 00:00 надсилає зашифровані дні у Google Форму; панель забирає нові рядки таблиці через Google Sheets власника.
    Адреса таблиці, ключ і останній прочитаний рядок лежать у meta/sync, доступному лише власнику. */
+// розпаковані дні з бази: щоб не розбирати й не записувати вдруге те, що не змінилося
+const cache = new Map();
 let syncMsg = "", syncAt = 0, syncing = false;
 const say = t => { syncMsg = t; if ($("#sync")) $("#sync").textContent = t; };
 async function sync(force) {
@@ -342,7 +344,7 @@ async function sync(force) {
       if (first) { first = false; if ((v[0] || "").slice(-24) !== c.sig) { from = 2; c.row = 0; c.sig = ""; continue; } v[0] = ""; }
       const got = new Map();
       for (const t of v) if (t) try { const o = await D.open(t, c.key); const m = new Map(); for (const r of o.rows) { if (!m.has(r.d)) m.set(r.d, []); m.get(r.d).push(r); } if (m.size) { const top = [...m.keys()].sort().at(-1); if (/^\d{4}-\d\d-\d\d$/.test(o.d) && o.d <= top && D.diff(o.d, top) < 400) for (const d of D.range(o.d, top)) got.set(d, m.get(d) || null); c.last = o.at; } } catch {}
-      for (const [d, l] of got) if (l) { await retry(() => db.doc("sales/" + d).set(D.pack(d, l))); days++; } else if (base.saved.has(d)) await retry(() => db.doc("sales/" + d).delete());
+      let k = 0; for (const [d, l] of got) if (l) { k++; const w = cache.get(d), n = D.pack(d, l); if (w && JSON.stringify(D.pack(d, w.r)) === JSON.stringify(n)) continue; cache.delete(d); say(`Записую дні: ${k} з ${got.size}. Не закривайте панель.`); await retry(() => db.doc("sales/" + d).set(D.pack(d, l))); days++; } else if (base.saved.has(d)) await retry(() => db.doc("sales/" + d).delete());
       const end = v.findLastIndex(Boolean);
       if (end >= 0) { c.row = from + end; c.sig = v[end].slice(-24); await retry(() => ref.set({ sheet: c.sheet, key: c.key, row: c.row, sig: c.sig, last: c.last || "" })); }
       if (v.length < N0) break; from += N0;
@@ -442,7 +444,6 @@ h?.ready?.(d => { if (d?.s) { Object.assign(S, d.s); rebuild(); render(); put(d.
   if (!db) { dbState = "off"; refresh(); return; }
   const slow = setTimeout(() => { if (dbState === "wait") { dbState = "slow"; refresh(); } }, 10000);
   const fail = () => { clearTimeout(slow); dbState = "off"; db = null; refresh(); };
-  const cache = new Map();
   db.collection("sales").orderBy("d", "desc").limit(400).onSnapshot(s => {
     const now = new Set(s.docs.map(x => x.id)); for (const k of cache.keys()) if (!now.has(k)) cache.delete(k);
     for (const x of s.docs) { const v = x.data(); if (cache.get(x.id)?.v !== v) try { cache.set(x.id, { v, r: D.unpack(v) }); } catch {} }
