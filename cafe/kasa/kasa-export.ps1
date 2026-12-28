@@ -1,7 +1,7 @@
 ﻿# Вивантаження продажів з бази "Підкова MagicPot" у CSV для панелі кав'ярні.
 # Базу лише читає: кожен запит іде в транзакції READ ONLY.
 # Без параметрів лише зберігає файл поруч. З -Auto надсилає останні дні зашифрованими у форму з kasa-panel.json.
-# З -Setup вмикає щоденне надсилання о 00:00.
+# З -Setup вмикає щоденне надсилання о 20:10 і 00:00.
 param([int]$Days = 0, [switch]$Auto, [switch]$Setup, [switch]$Reset, [string[]]$Root, [string]$Known = 'C:\PidkovaXE\Database\pxe_data.fdb')
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -67,13 +67,15 @@ function Install-Daily {
   $run = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$dir\kasa-export.ps1`" -Auto"
   if (-not (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)) {   # Windows 7
     $tr = 'powershell.exe ' + ($run -replace '"', '\"')
-    & schtasks.exe /Create /F /SC DAILY /ST 00:00 /TN KasaPanel /TR $tr | Out-Null
-    if ($LASTEXITCODE) { throw "schtasks: $LASTEXITCODE" }
+    foreach ($t in @('KasaPanel', '00:00'), @('KasaPanelVechir', '20:10')) {
+      & schtasks.exe /Create /F /SC DAILY /ST $t[1] /TN $t[0] /TR $tr | Out-Null
+      if ($LASTEXITCODE) { throw "schtasks: $LASTEXITCODE" }
+    }
     return
   }
   $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $run -WorkingDirectory $dir
   $set = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 10) -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
-  Register-ScheduledTask -TaskName 'Каса - панель кав''ярні' -Action $act -Trigger (New-ScheduledTaskTrigger -Daily -At '00:00') -Settings $set -Force | Out-Null
+  Register-ScheduledTask -TaskName 'Каса - панель кав''ярні' -Action $act -Trigger @((New-ScheduledTaskTrigger -Daily -At '20:10'), (New-ScheduledTaskTrigger -Daily -At '00:00')) -Settings $set -Force | Out-Null
 }
 
 function Get-ServerIsql {
@@ -399,7 +401,7 @@ order by i.iddate,i.idkey,l.idkey;
   }
 
   # контроль: лише підсумки, без страв і гостей
-  $t = @("версія 9; днів: $Days; чеків: $($sums.Count); рядків: $($lines.Count); формула: $best; пропущено: $($applied -join ', '); статуси: $($good -join ','); змін збіглося: $($script:shiftText); повернення: $([Math]::Round($backs, 2)); підігнано: $([Math]::Round($moved, 2)); без страв: $([Math]::Round($bare, 2)); не враховано чеків на: $([Math]::Round($open, 2))") + $report
+  $t = @("версія 10; днів: $Days; чеків: $($sums.Count); рядків: $($lines.Count); формула: $best; пропущено: $($applied -join ', '); статуси: $($good -join ','); змін збіглося: $($script:shiftText); повернення: $([Math]::Round($backs, 2)); підігнано: $([Math]::Round($moved, 2)); без страв: $([Math]::Round($bare, 2)); не враховано чеків на: $([Math]::Round($open, 2))") + $report
   $t += 'IDSAVE (рядків): ' + (($save.Keys | ForEach-Object { "$_=$($save[$_])" }) -join ', ')
   $with = @($lines | Where-Object { $null -ne $memo[$_.Id] }).Count; $t += "рядків із собівартістю: $with"
   $t += 'дата; у файлі; за сумами чеків'
@@ -447,7 +449,7 @@ if ($Auto -or $Setup) {
   try { $sent = Send-Panel $csv ([bool]$Setup); Write-Log "надіслано днів: $sent" } catch { Fail "Не вдалося надіслати в панель: $_" }
   if ($Setup) {
     try { Install-Daily } catch { Fail "Дані надіслано, але автозапуск не ввімкнувся: $_" }
-    Write-Host ''; Write-Host "Готово: надіслано днів: $sent. Щодня о 00:00 каса надсилатиме продажі сама." -ForegroundColor Green
+    Write-Host ''; Write-Host "Готово: надіслано днів: $sent. Щодня о 20:10 і 00:00 каса надсилатиме продажі сама." -ForegroundColor Green
     if ($isXE) {
       Write-Host "Дні збігаються зі змінами: $dayText."
       Write-Host "Картка і готівка: змін збіглося $payText. Останні дні:"

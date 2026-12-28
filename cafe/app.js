@@ -322,7 +322,7 @@ function preview() {
 }
 const retry = async (f, n = 0) => { try { return await f(); } catch (e) { if (n < 6 && ["resource_exhausted", "unavailable"].includes(e?.code)) { await new Promise(r => setTimeout(r, 800 * 2 ** n)); return retry(f, n + 1); } throw e; } };
 /* ---------- автоматичне надходження з каси ----------
-   Каса о 00:00 надсилає зашифровані дні у Google Форму; панель забирає нові рядки таблиці через Google Sheets власника.
+   Каса о 20:10 і 00:00 надсилає зашифровані дні у Google Форму; панель забирає нові рядки таблиці через Google Sheets власника.
    Адреса таблиці, ключ і останній прочитаний рядок лежать у meta/sync, доступному лише власнику. */
 // розпаковані дні з бази: щоб не розбирати й не записувати вдруге те, що не змінилося
 const cache = new Map();
