@@ -149,7 +149,8 @@ function Find-Setup {
 function Invoke-Sql($cfg, $sql) {
   $in = [IO.Path]::GetTempFileName(); $out = [IO.Path]::GetTempFileName(); Remove-Item $out
   try {
-    $text = "SET TRANSACTION READ ONLY ISOLATION LEVEL READ COMMITTED;`r`nSET HEADING OFF;`r`n$sql`r`nCOMMIT;`r`n"
+    # SNAPSHOT бачить лише збережене і ніколи не чекає на відкритий у касі чек
+    $text = "SET TRANSACTION READ ONLY ISOLATION LEVEL SNAPSHOT;`r`nSET HEADING OFF;`r`n$sql`r`nCOMMIT;`r`n"
     [IO.File]::WriteAllText($in, $text, $cp)
     $env:ISC_USER = 'SYSDBA'
     $env:ISC_PASSWORD = (New-Object Net.NetworkCredential('', $cfg.Password)).Password
@@ -398,7 +399,7 @@ order by i.iddate,i.idkey,l.idkey;
   }
 
   # контроль: лише підсумки, без страв і гостей
-  $t = @("версія 8; днів: $Days; чеків: $($sums.Count); рядків: $($lines.Count); формула: $best; пропущено: $($applied -join ', '); статуси: $($good -join ','); змін збіглося: $($script:shiftText); повернення: $([Math]::Round($backs, 2)); підігнано: $([Math]::Round($moved, 2)); без страв: $([Math]::Round($bare, 2)); не враховано чеків на: $([Math]::Round($open, 2))") + $report
+  $t = @("версія 9; днів: $Days; чеків: $($sums.Count); рядків: $($lines.Count); формула: $best; пропущено: $($applied -join ', '); статуси: $($good -join ','); змін збіглося: $($script:shiftText); повернення: $([Math]::Round($backs, 2)); підігнано: $([Math]::Round($moved, 2)); без страв: $([Math]::Round($bare, 2)); не враховано чеків на: $([Math]::Round($open, 2))") + $report
   $t += 'IDSAVE (рядків): ' + (($save.Keys | ForEach-Object { "$_=$($save[$_])" }) -join ', ')
   $with = @($lines | Where-Object { $null -ne $memo[$_.Id] }).Count; $t += "рядків із собівартістю: $with"
   $t += 'дата; у файлі; за сумами чеків'
