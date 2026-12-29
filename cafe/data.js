@@ -113,10 +113,13 @@ const D = (() => {
   // Собівартість рядка; ціна з каси, що понад удвічі більша за ціну продажу, це помилка в рецепті (наприклад, грами замість літрів)
   const isOdd = (r, costs) => costs.get(r.i) == null && r.k != null && r.a + r.s > 0 && r.k > (r.a + r.s) * 2;
   const costOf = (r, costs) => costs.get(r.i) != null ? costs.get(r.i) * r.q : isOdd(r, costs) ? null : r.k;
+  // У касі порція і заморожений кілограм часто мають одну назву, а собівартість у них різна
+  const frozen = r => r.c === "Напівфабрикати" ? { ...r, i: r.i + " (заморожені)" } : r;
   // Їжа персоналу окремо від продажів: у виручку не входить, продукти рахуються за собівартістю
   function split(rows, costs) {
     const sales = [], staff = new Map();
-    for (const r of rows) {
+    for (const raw of rows) {
+      const r = frozen(raw);
       if (!(r.w > 0)) { sales.push(r); continue; }
       const p = r.a > 0 ? Math.min(1, r.w / r.a) : 1, x = staff.get(r.d) || { a: 0, k: 0, orders: new Set() };
       staff.set(r.d, x); x.a += r.w; x.k += (costOf(r, costs) || 0) * p; if (r.o) x.orders.add(r.o);
