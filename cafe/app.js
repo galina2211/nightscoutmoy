@@ -28,7 +28,7 @@ function rebuild() {
   const by = new Map();
   for (const r of rows) { let a = by.get(r.d); if (!a) by.set(r.d, a = []); a.push(r); }
   const ds = [...by.keys()].sort();
-  const wasLast = base && S.end === base.last && base.demo === isDemo;
+  const wasLast = base && (S.end === base.last || base.demo !== isDemo);
   base = { rows, exp, by, first: ds[0], last: ds.at(-1), costs, staff, saved: new Set(isDemo ? [] : real.map(r => r.d)), demo: isDemo };
   if (!S.end || wasLast || S.end > base.last || S.end < base.first) S.end = base.last;
   base.guests = guests();
@@ -41,7 +41,11 @@ function periods() {
 }
 let cur, prv, per, ex, exP;
 function calc() {
-  per = periods(); cur = D.agg(base.by, per.days, base.costs); prv = D.agg(base.by, per.prev, base.costs);
+  per = periods(); cur = D.agg(base.by, per.days, base.costs);
+  // сьогодні ще триває: порівнюємо з тими самими годинами тиждень тому, а не з повним днем
+  const hs = (base.by.get(S.end) || []).map(r => r.h ?? -1);
+  per.till = S.per === "day" && !isDemo && S.end === D.iso(new Date()) && hs.length && Math.max(...hs) < 20 ? Math.max(...hs) : null;
+  prv = D.agg(per.till == null ? base.by : new Map(per.prev.map(d => [d, (base.by.get(d) || []).filter(r => (r.h ?? -1) <= per.till)])), per.prev, base.costs);
   per.has = per.prev[0] >= base.first;
   ex = D.spend(base.exp, per.days, base.by); exP = D.spend(base.exp, per.prev, base.by);
 }
@@ -108,7 +112,7 @@ function dish(name, cat) {
 
 /* ---------- екрани ---------- */
 const last14 = () => D.range(D.add(S.end, -13), S.end);
-const prevName = () => S.per === "day" ? "Тиждень тому" : "Минулий період";
+const prevName = () => S.per === "day" ? "Тиждень тому" + (per.till == null ? "" : ` до ${per.till + 1}:00`) : "Минулий період";
 const costNote = x => x.rev && x.known / x.rev < .995 ? `собівартість є для ${P(x.known / x.rev)} виручки` : "";
 function attention() {
   const a = [];
@@ -274,7 +278,7 @@ function connect() {
   $("#view").innerHTML = `<div class="g g2"><div class="c red"><div class="l">${ic("connect")}Стан</div><div class="v" style="font-size:30px">${isDemo ? "Демо-дані" : N(base.by.size) + " дн. продажів"}</div><p class="s">${isDemo ? "Завантажте перший файл, і демо зникне." : `${dm(base.first)} ${base.first.slice(0, 4)} – ${dm(base.last)} ${base.last.slice(0, 4)}`}</p><p class="s" style="margin-top:10px">${st === "ok" ? "Дані зберігаються приватно в цій сторінці." : st === "wait" ? "З'єднуюся зі сховищем…" : "Сховище недоступне: увійдіть у Claude. Файл можна переглянути, але не зберегти."}</p>${st === "ok" ? `<p class="s" style="margin:10px 0" id="sync" role="status">${esc(syncMsg)}</p><button class="pill" id="syncnow">Оновити зараз</button>` : ""}</div>
   <div class="c"><h2>Завантажити продажі з каси</h2><label class="drop" id="drop" style="margin-top:14px"><input type="file" id="file" accept=".csv,.xlsx,.xls,.txt,.tsv"><b>Оберіть файл CSV або Excel</b><span class="s">або перетягніть його сюди. Підійде звіт «Продажі по товарах» або «Чеки».</span></label><p class="msg" id="imsg" role="status">${esc(m?.msg || "")}</p></div></div>
   <div id="map"></div>
-  <div class="g gh"><div class="c"><h2>Як підключити касу</h2><ol><li>На комп'ютері з «Підкова MagicPot» запустіть файл <b>Vyvantazhyty-prodazhi.bat</b>. Він лише читає базу.</li><li>Поруч з'явиться файл <b>prodazhi_….csv</b>. Завантажте його тут.</li><li>Перевірте, чи збігається виручка зі Z-звітом, і збережіть.</li><li>День, завантажений повторно, замінюється, а не подвоюється.</li><li>Щоб не робити цього вручну, один раз запустіть на касі <b>Uvimknuty-avto.bat</b>: щодня о 00:00 продажі надходитимуть самі.</li></ol></div>
+  <div class="g gh"><div class="c"><h2>Як підключити касу</h2><ol><li>На комп'ютері з «Підкова MagicPot» запустіть файл <b>Vyvantazhyty-prodazhi.bat</b>. Він лише читає базу.</li><li>Поруч з'явиться файл <b>prodazhi_….csv</b>. Завантажте його тут.</li><li>Перевірте, чи збігається виручка зі Z-звітом, і збережіть.</li><li>День, завантажений повторно, замінюється, а не подвоюється.</li><li>Щоб не робити цього вручну, один раз запустіть на касі <b>Uvimknuty-avto.bat</b>, а потім <b>Shchohodyny.bat</b>: продажі надходитимуть самі щогодини з 8:05 до 21:05 і о 00:00.</li></ol></div>
   <div class="c"><div class="hd"><h2>Лист у підтримку каси</h2><button class="pill" style="background:var(--soft)" id="copy">Копіювати</button></div><p class="s" style="white-space:pre-line">${esc(LETTER)}</p></div></div>
   <div class="c"><h2>Налаштування</h2><form class="f" id="nf" style="margin-top:12px"><label>Назва кав'ярні<input class="in" id="nm" maxlength="60" value="${esc(meta.name)}"></label><button class="go" ${db ? "" : "disabled"}>Зберегти назву</button>${isDemo ? "" : `<button type="button" class="pill" style="background:var(--soft)" id="wipe">Видалити всі продажі</button>`}</form><p class="msg" id="nmsg" role="status"></p></div>`;
   if ($("#syncnow")) $("#syncnow").onclick = () => sync(true);
@@ -322,14 +326,14 @@ function preview() {
 }
 const retry = async (f, n = 0) => { try { return await f(); } catch (e) { if (n < 6 && ["resource_exhausted", "unavailable"].includes(e?.code)) { await new Promise(r => setTimeout(r, 800 * 2 ** n)); return retry(f, n + 1); } throw e; } };
 /* ---------- автоматичне надходження з каси ----------
-   Каса о 20:10 і 00:00 надсилає зашифровані дні у Google Форму; панель забирає нові рядки таблиці через Google Sheets власника.
+   Каса щогодини з 8:05 до 21:05 і о 00:00 надсилає зашифровані дні у Google Форму; панель забирає нові рядки таблиці через Google Sheets власника.
    Адреса таблиці, ключ і останній прочитаний рядок лежать у meta/sync, доступному лише власнику. */
 // розпаковані дні з бази: щоб не розбирати й не записувати вдруге те, що не змінилося
 const cache = new Map();
 let syncMsg = "", syncAt = 0, syncing = false;
 const say = t => { syncMsg = t; if ($("#sync")) $("#sync").textContent = t; };
 async function sync(force) {
-  if (!db || syncing || S.busy || (!force && Date.now() - syncAt < 30 * 60000)) return;
+  if (!db || syncing || S.busy || (!force && Date.now() - syncAt < 9 * 60000)) return;
   syncing = true; syncAt = Date.now(); let days = 0;
   try {
     const ref = db.doc("meta/sync"), c = { ...((await ref.get()).data() || {}) };
@@ -355,7 +359,8 @@ async function sync(force) {
     say(e?.code === "server_not_connected" ? "Підключіть Google Sheets у налаштуваннях Claude: Конектори." : /consent|denied|permission/.test(e?.code || "") ? "Дозвольте панелі читати Google Таблиці й натисніть «Оновити зараз»." : "Не вдалося отримати дані з каси. Натисніть «Оновити зараз» трохи пізніше.");
   } finally { syncing = false; }
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && dbState === "ok") sync(); });
+const wake = () => { if (!document.hidden && dbState === "ok") sync(); };
+document.addEventListener("visibilitychange", wake); setInterval(wake, 10 * 60000);
 async function save(rows, ds) {
   const b = $("#save"); b.disabled = true; S.busy = true; let k = 0;
   try {
