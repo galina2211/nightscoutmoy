@@ -17,7 +17,7 @@ const CATS = ["Оплата праці", "Оренда", "Бухгалтер і 
 
 /* ---------- стан ---------- */
 const S = { view: "home", per: "day", end: null, q: "", f: "all", sort: "a", seg: "top", gq: "", gsort: "a", art: null, fin: "exp", imp: null, busy: false };
-let db = null, dbState = "wait", real = [], realExp = [], meta = { name: "", costs: [] }, isDemo = true, base = null;
+let db = null, dbState = "wait", real = [], realExp = [], meta = { name: "", costs: [], open: [8, 20, 9, 20] }, isDemo = true, base = null;
 let dem = null;
 
 function rebuild() {
@@ -39,12 +39,17 @@ function periods() {
   const a = e.slice(0, 8) + "01", k = D.diff(a, e), pa = D.add(a, -1).slice(0, 8) + "01", pe = D.add(pa, k);
   return { days: D.range(a, e), prev: D.range(pa, pe < a ? pe : D.add(a, -1)) };
 }
-let cur, prv, per, ex, exP;
+let cur, prv, per, ex, exP, tillAt = null;
+// остання година каси ще неповна: дані надійшли на її початку, тому рахуємо лише завершені години
+function limitOf(d) {
+  if (isDemo || d !== D.iso(new Date())) return 24;
+  if (tillAt && D.iso(tillAt) === d) return tillAt.getHours();
+  return Math.max(-1, ...(base.by.get(d) || []).map(r => r.h ?? -1)) + 1;
+}
 function calc() {
   per = periods(); cur = D.agg(base.by, per.days, base.costs);
   // сьогодні ще триває: порівнюємо з тими самими годинами тиждень тому, а не з повним днем
-  const hs = (base.by.get(S.end) || []).map(r => r.h ?? -1);
-  per.till = S.per === "day" && !isDemo && S.end === D.iso(new Date()) && hs.length && Math.max(...hs) < 20 ? Math.max(...hs) : null;
+  const to = limitOf(S.end); per.till = S.per === "day" && to < 20 && to > 0 ? to - 1 : null;
   prv = D.agg(per.till == null ? base.by : new Map(per.prev.map(d => [d, (base.by.get(d) || []).filter(r => (r.h ?? -1) <= per.till)])), per.prev, base.costs);
   per.has = per.prev[0] >= base.first;
   ex = D.spend(base.exp, per.days, base.by); exP = D.spend(base.exp, per.prev, base.by);
@@ -146,6 +151,15 @@ function payTable(days, a) {
   const row = (n, x, ds) => `<td>${n}</td><td>${x.paid ? G(cashOf(x)) : "—"}</td><td>${x.paid ? G(x.card) : "—"}</td><td><b>${G(x.rev)}</b></td><td>${G(staffOf(ds).a)}</td>`;
   return `<div class="c" style="margin-bottom:14px"><h2>Готівка і картка по днях</h2><p class="s" style="margin:4px 0 10px">Картку звіряйте з терміналом, готівку зі скринькою. Чек рахується в той день, коли його відкрили. Персонал у виручку не входить.</p><div class="scroll"><table><thead><tr><th>День</th><th>Готівка</th><th>Картка</th><th>Виручка</th><th>Персонал</th></tr></thead><tbody>${l.map(d => `<tr>${row(dm(d), a.day[d], [d])}</tr>`).join("")}<tr>${row("<b>Разом</b>", a, days)}</tr></tbody></table></div></div>`;
 }
+function hourCard() {
+  const o = D.hourly(base.by, per.days, base.exp, base.costs, meta.open, limitOf), l = o.rows; if (!l.length || !base.exp.length) return "";
+  const n = o.days, end = l.at(-1), k = cur.known ? 1 - cur.cost / cur.known : 0, top = Math.max(...l.map(x => Math.abs(x.res))) || 1, sg = v => (v > 0 ? "+" : v < 0 ? "−" : "") + G(Math.abs(v)), live = limitOf(S.end) < 24 && per.days.length === 1;
+  const plus = l.find((x, i) => x.sum >= 0 && l.slice(i).every(y => y.sum >= 0)), cl = v => v < 0 ? "dn" : "up", W = ([a, b]) => `${a}:00–${b}:00`;
+  return `<div class="c" style="margin-bottom:14px"><h2>Чи заробили за годину</h2><p class="s" style="margin:4px 0 0">${span(per.days)}${n > 1 ? `, у середньому за один робочий день (днів: ${N(n)})` : live ? `, за повні години до ${end.h + 1}:00` : ""}.</p>
+  <div class="g g3" style="margin:14px 0">${fact(live ? "Результат на цю годину" : "Результат за день", `<span class="${cl(end.sum)}">${sg(end.sum / n)}</span>`, plus ? `у плюсі з ${plus.h + 1}:00` : live ? "у плюс ще не вийшли" : "день закінчили в мінусі")}${fact("Година роботи коштує", G(o.one), "оренда, зарплата, комунальні та інше")}${fact("Щоб година була в нуль", k > 0 ? G(o.one / k) : "—", "потрібно виручки за годину")}</div>
+  <div class="scroll"><table><thead><tr><th>Година</th><th>Заробили</th><th>Разом з початку дня</th><th>Виручка</th><th>Продукти</th><th>Витрати</th></tr></thead><tbody>${l.map(x => `<tr><td style="white-space:nowrap">${x.h}–${x.h + 1}</td><td><b class="${cl(x.res)}">${sg(x.res / n)}</b><i aria-hidden="true" style="display:block;height:5px;margin:4px 0 0 auto;border-radius:3px;width:${Math.max(2, Math.abs(x.res) / top * 90)}px;background:var(--${x.res < 0 ? "bad" : "ok"})"></i></td><td class="${cl(x.sum)}">${sg(x.sum / n)}</td><td>${G(x.rev / n)}</td><td>${G(x.cost / n)}</td><td>${G(x.fix / n)}</td></tr>`).join("")}</tbody></table></div>
+  <p class="s" style="margin-top:10px">Витрати дня з розділу «Фінанси» поділено порівну на години роботи: будні ${W(meta.open)}, вихідні ${W(meta.open.slice(2))}. Години можна змінити у розділі «Каса».${costNote(cur) ? ` Увага: ${costNote(cur)}, тому заробіток трохи завищений.` : ""}</p></div>`;
+}
 function home() {
   const T = last14(), dd = D.agg(base.by, T, base.costs).day, gr = x => x.known - x.cost;
   const card = (id, icon, label, val, sub, a, b, fmt, series, bad, car) => `<div class="c ${car ? "car" : ""}"><div class="l">${ic(icon)}${label}</div><div class="v">${val}</div><div class="s">${sub}</div>${svg("sp" + id, label + " за 14 днів", "sp")}<div class="cmp"><span class="s">${prevName()}</span><span>${per.has && b != null ? fmt(b) + " " + delta(a, b, bad) : "немає даних"}</span></div></div>`;
@@ -161,7 +175,7 @@ function home() {
   ${card(6, "user", "Впізнані гості", N(cur.guests.size), "ім'я або телефон у чеку", cur.guests.size, prv.guests.size, N)}
   ${card(7, "menu", "Продано порцій", N(cur.qty), `різних позицій: ${N(cur.items.size)}`, cur.qty, prv.qty, N)}
   ${card(8, "finance", "Інші витрати", G(ex.sum), "оренда, зарплата, податки", ex.sum, exP.sum || null, G, 0, 1)}</div>
-  ${payBlock()}
+  ${hourCard()}${payBlock()}
   <div class="g gh"><div class="c"><h2>З чого склалася виручка</h2><div style="margin-top:8px">${cats.slice(0, 8).map(([c, a]) => bar(c, a, cur.rev, cats[0][1])).join("") || `<p class="s">Немає продажів.</p>`}</div></div>
   <div class="c"><h2>Де потрібна увага</h2><div style="margin-top:8px">${at.map(a => `<button class="at" data-go="${a[2]}"><b>${esc(a[0])}</b><small>${esc(a[1])}</small></button>`).join("") || `<p class="s">Відхилень не видно.</p>`}</div></div></div>`;
   chart2($("#rv"), T.map(d => dd[d].rev), T);
@@ -280,16 +294,17 @@ function connect() {
   <div id="map"></div>
   <div class="g gh"><div class="c"><h2>Як підключити касу</h2><ol><li>На комп'ютері з «Підкова MagicPot» запустіть файл <b>Vyvantazhyty-prodazhi.bat</b>. Він лише читає базу.</li><li>Поруч з'явиться файл <b>prodazhi_….csv</b>. Завантажте його тут.</li><li>Перевірте, чи збігається виручка зі Z-звітом, і збережіть.</li><li>День, завантажений повторно, замінюється, а не подвоюється.</li><li>Щоб не робити цього вручну, один раз запустіть на касі <b>Uvimknuty-avto.bat</b>, а потім <b>Shchohodyny.bat</b>: продажі надходитимуть самі щогодини з 8:05 до 21:05 і о 00:00.</li></ol></div>
   <div class="c"><div class="hd"><h2>Лист у підтримку каси</h2><button class="pill" style="background:var(--soft)" id="copy">Копіювати</button></div><p class="s" style="white-space:pre-line">${esc(LETTER)}</p></div></div>
-  <div class="c"><h2>Налаштування</h2><form class="f" id="nf" style="margin-top:12px"><label>Назва кав'ярні<input class="in" id="nm" maxlength="60" value="${esc(meta.name)}"></label><button class="go" ${db ? "" : "disabled"}>Зберегти назву</button>${isDemo ? "" : `<button type="button" class="pill" style="background:var(--soft)" id="wipe">Видалити всі продажі</button>`}</form><p class="msg" id="nmsg" role="status"></p></div>`;
+  <div class="c"><h2>Налаштування</h2><form class="f" id="nf" style="margin-top:12px"><label>Назва кав'ярні<input class="in" id="nm" maxlength="60" value="${esc(meta.name)}"></label>${["Будні: відкриття", "Будні: закриття", "Сб і нд: відкриття", "Сб і нд: закриття"].map((t, i) => `<label>${t}<input class="in" id="op${i}" type="number" min="0" max="24" step="1" value="${meta.open[i]}"></label>`).join("")}<button class="go" ${db ? "" : "disabled"}>Зберегти</button>${isDemo ? "" : `<button type="button" class="pill" style="background:var(--soft)" id="wipe">Видалити всі продажі</button>`}</form><p class="msg" id="nmsg" role="status"></p></div>`;
   if ($("#syncnow")) $("#syncnow").onclick = () => sync(true);
   $("#file").onchange = e => e.target.files[0] && load(e.target.files[0]);
   const dr = $("#drop"); dr.ondragover = e => { e.preventDefault(); dr.classList.add("on"); }; dr.ondragleave = () => dr.classList.remove("on"); dr.ondrop = e => { e.preventDefault(); dr.classList.remove("on"); e.dataTransfer.files[0] && load(e.dataTransfer.files[0]); };
   $("#copy").onclick = async e => { const b = e.target; try { await navigator.clipboard.writeText(LETTER); b.textContent = "Скопійовано"; } catch { b.textContent = "Виділіть текст вручну"; } };
-  $("#nf").onsubmit = async e => { e.preventDefault(); try { await saveMeta({ name: $("#nm").value.trim() }); if ($("#nmsg")) $("#nmsg").textContent = "Збережено."; } catch (x) { if ($("#nmsg")) $("#nmsg").textContent = why(x); } };
+  $("#nf").onsubmit = async e => { e.preventDefault(); const o = [0, 1, 2, 3].map(i => $("#op" + i).value === "" ? NaN : +$("#op" + i).value); if (!okOpen(o)) { $("#nmsg").textContent = "Вкажіть цілі години, наприклад 8 і 20."; return; } try { await saveMeta({ name: $("#nm").value.trim(), open: o.join(",") }); if ($("#nmsg")) $("#nmsg").textContent = "Збережено."; } catch (x) { if ($("#nmsg")) $("#nmsg").textContent = why(x); } };
   if ($("#wipe")) $("#wipe").onclick = async e => { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Точно видалити? Натисніть ще раз"; return; } b.disabled = true; S.busy = true; try { for (const d of [...base.by.keys()]) await retry(() => db.doc("sales/" + d).delete()); } catch (x) { $("#nmsg").textContent = why(x); } S.busy = false; refresh(); };
   if (m?.rows) mapping();
 }
-const saveMeta = p => db.doc("meta/main").set({ name: meta.name, costs: JSON.stringify(meta.costs), ...p });
+const okOpen = o => o.length === 4 && o.every(x => Number.isInteger(x) && x >= 0 && x <= 24) && o[0] < o[1] && o[2] < o[3];
+const saveMeta = p => db.doc("meta/main").set({ name: meta.name, costs: JSON.stringify(meta.costs), open: meta.open.join(","), ...p });
 let lib;
 const xlsx = () => lib ||= new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload = () => ok(XLSX); s.onerror = () => { lib = null; no(); }; document.head.append(s); });
 async function load(f) {
@@ -353,7 +368,7 @@ async function sync(force) {
       if (end >= 0) { c.row = from + end; c.sig = v[end].slice(-24); await retry(() => ref.set({ sheet: c.sheet, key: c.key, row: c.row, sig: c.sig, last: c.last || "" })); }
       if (v.length < N0) break; from += N0;
     }
-    const t = c.last ? new Date(c.last) : null;
+    const t = c.last ? new Date(c.last) : null; if (t && +t !== +tillAt) { tillAt = t; refresh(); }
     say(t ? `Останні дані з каси: ${dm(D.iso(t))} о ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}.${days ? ` Оновлено днів: ${days}.` : ""}` : "Каса ще нічого не надсилала.");
   } catch (e) {
     say(e?.code === "server_not_connected" ? "Підключіть Google Sheets у налаштуваннях Claude: Конектори." : /consent|denied|permission/.test(e?.code || "") ? "Дозвольте панелі читати Google Таблиці й натисніть «Оновити зараз»." : "Не вдалося отримати дані з каси. Натисніть «Оновити зараз» трохи пізніше.");
@@ -413,7 +428,7 @@ function shell() {
   $("#note").innerHTML = isDemo && dbState !== "wait" && S.view !== "connect" ? `<span>Це вигадані дані для прикладу.</span><a href="#connect">Підключити свою касу</a>` : "";
 }
 function render() { charts = []; hideTip(); calc(); shell(); ({ home, menu, guests: guestsView, finance, connect })[S.view](); if ($("#dt")) $("#dt").onchange = e => { const v = e.target.value; if (v >= base.first && v <= base.last) { S.end = v; render(); } }; }
-const form = () => Object.fromEntries([...document.querySelectorAll("#ef input,#ef select,#nm")].map(e => [e.id, e.type === "checkbox" ? e.checked : e.value]));
+const form = () => Object.fromEntries([...document.querySelectorAll("#ef input,#ef select,#nf input")].map(e => [e.id, e.type === "checkbox" ? e.checked : e.value]));
 const put = f => { for (const k in f || {}) { const e = document.getElementById(k); if (e) e.type === "checkbox" ? e.checked = f[k] : e.value = f[k]; } };
 let rt;
 function refresh() {
@@ -456,6 +471,6 @@ h?.ready?.(d => { if (d?.s) { Object.assign(S, d.s); rebuild(); render(); put(d.
     if (!s.metadata.fromCache) { clearTimeout(slow); if (dbState !== "ok") { dbState = "ok"; setTimeout(sync, 500); } } refresh();
   }, fail);
   db.collection("expenses").onSnapshot(s => { realExp = s.docs.map(x => ({ id: x.id, ...x.data() })); refresh(); }, fail);
-  db.doc("meta/main").onSnapshot(s => { const v = s.data() || {}; let c = []; try { c = JSON.parse(v.costs || "[]"); } catch {} meta = { name: v.name || "", costs: c }; refresh(); }, fail);
+  db.doc("meta/main").onSnapshot(s => { const v = s.data() || {}; let c = []; try { c = JSON.parse(v.costs || "[]"); } catch {} const o = String(v.open || "").split(",").map(Number); meta = { name: v.name || "", costs: c, open: okOpen(o) ? o : [8, 20, 9, 20] }; refresh(); }, fail);
 })();
 }

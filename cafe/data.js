@@ -180,6 +180,20 @@ const D = (() => {
     return { sum, day, list: [...m.values()].sort((a, b) => b.a - a.a) };
   }
 
+  // Заробіток по годинах: витрати дня ділимо порівну на години роботи. open = [будні з, до, вихідні з, до].
+  // Беремо лише дні з продажами; limit(d) – перша година, за яку даних ще немає (для сьогодні)
+  function hourly(by, days, exp, costs, open, limit = () => 24) {
+    const h = Array.from({ length: 24 }, () => ({ rev: 0, cost: 0, fix: 0, on: false })), list = days.filter(d => by.get(d)?.length), day = spend(exp, list, by).day; let fix = 0, len = 0;
+    for (const d of list) {
+      const [a, b] = toDate(d).getDay() % 6 ? open : open.slice(2), to = limit(d), one = (day[d] || 0) / (b - a);
+      fix += day[d] || 0; len += b - a;
+      for (let i = a; i < Math.min(b, to); i++) { h[i].fix += one; h[i].on = true; }
+      for (const r of by.get(d)) if (r.h != null && r.h < to) { h[r.h].rev += r.a; h[r.h].cost += costOf(r, costs) || 0; h[r.h].on = true; }
+    }
+    let sum = 0;
+    return { days: list.length, one: len ? fix / len : 0, rows: h.map((x, i) => ({ h: i, ...x })).filter(x => x.on).map(x => { const res = x.rev - x.cost - x.fix; return { ...x, res, sum: sum += res }; }) };
+  }
+
   function demo(today) {
     let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const menu = [["Капучино", "Кава", 75, 17, 20], ["Лате", "Кава", 85, 20, 17], ["Американо", "Кава", 55, 9, 12], ["Флет вайт", "Кава", 90, 21, 10], ["Еспресо", "Кава", 50, 8, 6], ["Сирники зі сметаною", "Сніданки", 165, 52, 8], ["Шакшука", "Сніданки", 185, 61, 5], ["Гранола з йогуртом", "Сніданки", 145, 47, 3], ["Круасан класичний", "Випічка", 70, 19, 12], ["Круасан з мигдалем", "Випічка", 105, 33, 6], ["Тост з авокадо", "Тости", 175, 68, 5], ["Тост з лососем", "Тости", 225, 96, 3], ["Какао", "Напої", 85, 22, 5], ["Матча лате", "Напої", 115, 34, 5], ["Лимонад", "Напої", 95, 21, 3], ["Чізкейк", "Десерти", 130, 44, 6]];
@@ -218,6 +232,6 @@ const D = (() => {
     const [d, at, ...l] = text.split("\n"), t = l.map(x => x.split(";")), g = guess(t);
     return { d, at, rows: parse(t, g.head, g.map, d).rows };
   }
-  return { open, split, iso, toDate, add, diff, range, num, when, FIELDS, guess, parse, pack, unpack, agg, spend, demo };
+  return { open, split, iso, toDate, add, diff, range, num, when, FIELDS, guess, parse, pack, unpack, agg, spend, hourly, demo };
 })();
 if (typeof module !== "undefined") module.exports = D;

@@ -21,6 +21,10 @@ const sp = D.split([{ d: "2026-12-21", o: "1", i: "Борщ", q: 2, a: 200, s: 0
 A.deepEqual([sp.sales.length, sp.sales[0].a, sp.sales[0].q, sp.sales[0].k, sp.staff.get("2026-12-21").a, sp.staff.get("2026-12-21").k], [2, 50, 1, 10, 250, 50]);
 const fz = D.split([{ d: "d", o: "1", i: "Вареники", c: "Вареники", q: 1, a: 105, s: 0, k: 27 }, { d: "d", o: "1", i: "Вареники", c: "Напівфабрикати", q: 1, a: 135, s: 0, k: 13 }], new Map());
 A.deepEqual(fz.sales.map(r => r.i), ["Вареники", "Вареники (заморожені)"]);
+const hb = new Map([["2026-12-21", [{ i: "Борщ", q: 1, a: 300, s: 0, k: 100, h: 8 }, { i: "Чай", q: 1, a: 50, s: 0, k: 10, h: 9 }, { i: "Чай", q: 1, a: 50, s: 0, k: 10, h: 10 }]]]);
+const hh = D.hourly(hb, ["2026-12-20", "2026-12-21"], [{ d: "2026-12-01", a: 1000, cat: "Оренда", rep: "day" }], new Map(), [8, 20, 9, 20], () => 10);
+A.deepEqual([hh.days, hh.one.toFixed(1), hh.rows.length, hh.rows[0].res.toFixed(1), hh.rows[1].res.toFixed(1), hh.rows[1].sum.toFixed(1)], [1, "83.3", 2, "116.7", "-43.3", "73.3"]);
+A.equal(Math.round(D.hourly(hb, ["2026-12-21"], [{ d: "2026-12-01", a: 1000, cat: "Оренда", rep: "day" }], new Map(), [8, 20, 9, 20]).rows.at(-1).sum), -720);
 const wo = { d: "2026-12-21", h: 9, o: "1", i: "Чай", c: "А", q: 1, a: 50, s: 0, k: null, g: null, p: "", b: null, w: 50 }; A.deepEqual(D.unpack(D.pack(wo.d, [wo])), [wo]);
 const m = D.demo("2026-12-27"); A.equal(m.rows.at(-1).d, "2026-12-26");
 const big = D.pack("x", m.rows.filter(r => r.d === "2026-12-26")); console.log("ok; демо рядків", m.rows.length, "байт/день", JSON.stringify(big).length);
