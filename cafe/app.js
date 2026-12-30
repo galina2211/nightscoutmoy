@@ -10,14 +10,14 @@ const MON = ["січня", "лютого", "березня", "квітня", "т
 const MS = ["Січ", "Лют", "Бер", "Кві", "Тра", "Чер", "Лип", "Сер", "Вер", "Жов", "Лис", "Гру"];
 const dm = d => { const x = D.toDate(d); return x.getDate() + " " + MON[x.getMonth()]; };
 const span = ds => ds.length === 1 ? dm(ds[0]) : ds[0].slice(0, 7) === ds.at(-1).slice(0, 7) ? `${+ds[0].slice(8)}–${dm(ds.at(-1))}` : `${dm(ds[0])} – ${dm(ds.at(-1))}`;
-const I = { home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z", menu: "M7 3v18M4 3v5a3 3 0 006 0V3M17 3c-2 2-3 5-3 8h3v10", guests: "M12 20s-8-5-8-11a4.500 4.500 0 018-2.500A4.500 4.500 0 0120 9c0 6-8 11-8 11z", finance: "M3 6h18v13H3zM3 10h18M15 15h3", connect: "M9 7V3M15 7V3M6 7h12v5a6 6 0 01-12 0zM12 18v3", rev: "M8 7.500c1-2 2.500-3 4.500-3 3 0 4.500 2 3.500 4.500-1.200 3-8 3.500-8 7 0 2 1.500 3.500 4 3.500 2 0 3.500-1 4.500-3M6 10.500h12M6 14h12", clock: "M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 2", bill: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6", user: "M12 4a4 4 0 100 8 4 4 0 000-8M4 21c0-4 4-6 8-6s8 2 8 6", tag: "M3 12V4h8l10 10-8 7zM8 8v.1", pct: "M6 18L18 6M7 6v.1M17 18v.1", box: "M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9" };
+const I = { tips: "M9 18h6M10 21h4M12 3a6 6 0 00-4 10.500c.8.8 1 1.500 1 2.500h6c0-1 .2-1.700 1-2.500A6 6 0 0012 3z", home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z", menu: "M7 3v18M4 3v5a3 3 0 006 0V3M17 3c-2 2-3 5-3 8h3v10", guests: "M12 20s-8-5-8-11a4.500 4.500 0 018-2.500A4.500 4.500 0 0120 9c0 6-8 11-8 11z", finance: "M3 6h18v13H3zM3 10h18M15 15h3", connect: "M9 7V3M15 7V3M6 7h12v5a6 6 0 01-12 0zM12 18v3", rev: "M8 7.500c1-2 2.500-3 4.500-3 3 0 4.500 2 3.500 4.500-1.200 3-8 3.500-8 7 0 2 1.500 3.500 4 3.500 2 0 3.500-1 4.500-3M6 10.500h12M6 14h12", clock: "M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 2", bill: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6", user: "M12 4a4 4 0 100 8 4 4 0 000-8M4 21c0-4 4-6 8-6s8 2 8 6", tag: "M3 12V4h8l10 10-8 7zM8 8v.1", pct: "M6 18L18 6M7 6v.1M17 18v.1", box: "M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9" };
 const ic = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[k]}"/></svg>`;
-const VIEWS = { home: "Головна", menu: "Меню", guests: "Гості", finance: "Фінанси", connect: "Каса" };
+const VIEWS = { home: "Головна", menu: "Меню", guests: "Гості", finance: "Фінанси", tips: "Поради", connect: "Каса" };
 const CATS = ["Оплата праці", "Оренда", "Бухгалтер і податки", "Єдиний податок", "Військовий збір", "ЄСВ", "Комунальні", "Еквайринг", "Маркетинг", "Господарські", "Ремонт", "Зв'язок і ПЗ", "Списання", "Інше"];
 
 /* ---------- стан ---------- */
-const S = { view: "home", per: "day", end: null, q: "", f: "all", sort: "a", seg: "top", gq: "", gsort: "a", art: null, fin: "exp", imp: null, busy: false };
-let db = null, dbState = "wait", real = [], realExp = [], meta = { name: "", costs: [], open: [8, 20, 9, 20] }, isDemo = true, base = null;
+const S = { view: "home", per: "day", end: null, q: "", f: "all", sort: "a", seg: "top", gq: "", gsort: "a", art: null, fin: "exp", imp: null, busy: false, adv: "new" };
+let db = null, dbState = "wait", real = [], realExp = [], meta = { name: "", costs: [], open: [8, 20, 9, 20], tips: {} }, isDemo = true, base = null;
 let dem = null;
 
 function rebuild() {
@@ -258,6 +258,29 @@ function river(el, arts, res) {
   };
   charts.push(f); f();
 }
+function tipsView() {
+  const now = D.iso(new Date()), end = base.last === now && base.last > base.first ? D.add(base.last, -1) : base.last;
+  const r = Advice.advise({ by: base.by, exp: base.exp, costs: base.costs, open: meta.open, end });
+  if (!r) { $("#view").innerHTML = `<div class="c"><h2>Порад ще немає</h2><p class="s" style="margin-top:6px">Потрібні продажі хоча б за 7 днів і собівартість страв.</p></div>`; return; }
+  const b = r.base, st = t => meta.tips[t.id]?.s || "new", list = r.tips.filter(t => st(t) === S.adv), c = k => r.tips.filter(t => st(t) === k).length, all = r.tips.filter(t => st(t) !== "no").reduce((s, t) => s + t.sum, 0);
+  // що змінилося відтоді, як пораду взяли: 30 днів до того проти днів після
+  const eff = t => { const d = meta.tips[t.id]?.d; if (!d) return ""; const after = d < end ? D.range(D.add(d, 1), end) : []; if (after.length < 7) return `Взято ${dm(d)}. Порівняння з'явиться через тиждень.`; const f = T => { const a = D.agg(base.by, T, base.costs), n = T.filter(x => base.by.get(x)?.length).length || 1; return [a.rev / n, a.avg]; }, [r0, a0] = f(D.range(D.add(d, -30), D.add(d, -1))), [r1, a1] = f(after); return `Взято ${dm(d)}. Виручка на день: було ${G(r0)}, стало ${G(r1)}. Середній чек: було ${G(a0)}, стало ${G(a1)}.`; };
+  const btn = (t, s, n) => st(t) === s ? "" : `<button class="pill" style="background:var(--soft)" data-tip="${t.id}" data-st="${s}" ${db && !isDemo ? "" : "disabled"}>${n}</button>`;
+  $("#view").innerHTML = `<div class="g g2"><div class="c ${b.gap > 0 ? "red" : "car"}"><div class="l">${ic("rev")}${b.gap > 0 ? "До нуля не вистачає" : "Заробляєте"}</div><div class="v">${G(Math.abs(b.gap))}</div><div class="s">прибутку на день, у середньому за ${span([b.from, b.to])}</div></div>
+  <div class="c"><h2>Як вийти в плюс</h2>${b.gap > 0 ? `<p style="margin-top:8px">Щоб день був хоча б у нуль, потрібно <b>${G(b.need)}</b> виручки, зараз ${G(b.rev)}. Це можна зробити трьома шляхами або потроху кожним:</p><div class="g g3" style="margin:14px 0 0">${fact("Більше чеків", `${N(Math.round(b.bills))} → ${N(Math.ceil(b.need / b.avg))} на день`, "із теперішнім середнім чеком")}${fact("Більший чек", `${G(b.avg)} → ${G(b.need / b.bills)}`, "із теперішньою кількістю гостей")}${fact("Менші витрати", `−${G(b.gap)} на день`, "із теперішньою виручкою")}</div>` : `<p style="margin-top:8px">Виручка ${G(b.rev)} на день, а для нуля досить ${G(b.need)}. Тепер завдання: втримати витрати й піднімати середній чек (зараз ${G(b.avg)}).</p>`}</div></div>
+  ${all ? `<p style="margin:4px 4px 14px">Усі поради разом оцінюю приблизно в <b>${G(all)}</b> на місяць, але частина з них перетинається. Реалістично розраховуйте на половину: <b>${G(all / 2)}</b>.${b.month < 0 ? ` Зараз місяць закінчується мінусом ${G(-b.month)}.` : ""} Беріть дві-три поради одночасно, не всі одразу.</p>` : ""}
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">${[["new", "Нові"], ["do", "У роботі"], ["done", "Зроблено"], ["no", "Не підходить"]].map(([k, n]) => `<button class="pill" data-set="adv" data-v="${k}" aria-pressed="${S.adv === k}">${n}: ${c(k)}</button>`).join("")}</div>
+  ${list.map((t, i) => `<div class="c tipc"><div class="hd"><div><p class="s">${esc(t.area)}</p><h2>${esc(t.title)}</h2></div>${t.sum ? `<div class="tsum"><b>≈ +${G(t.sum)}</b><span class="s">на місяць</span></div>` : ""}</div><p>${esc(t.why)}</p>
+  <details data-id="${t.id}" ${S.advOpen?.has(t.id) || (i < 2 && !S.advOpen) || st(t) === "do" ? "open" : ""}><summary>Що зробити</summary><ol>${t.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol></details>
+  <p class="s">${t.sum ? "Припущення: " : ""}${esc(t.how)}.</p>${eff(t) ? `<p class="s" style="margin-top:6px"><b>${eff(t)}</b></p>` : ""}<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">${btn(t, "do", "Беру в роботу")}${btn(t, "done", "Зроблено")}${btn(t, "no", "Не підходить")}${btn(t, "new", "Повернути в нові")}</div></div>`).join("") || `<div class="c"><p>Тут поки порожньо.</p></div>`}<p class="msg" id="tmsg" role="status"></p>
+  <p class="s" style="margin:14px 4px 0">Період розрахунку: ${span([b.from, b.to])}. Суми це оцінки з припущеннями, а не обіцянка. Норми зарплати й оренди це загальні орієнтири для кафе, а не дані саме вашого міста.</p>`;
+  for (const d of document.querySelectorAll(".tipc details")) d.querySelector("summary").onclick = () => setTimeout(() => { S.advOpen = new Set([...document.querySelectorAll(".tipc details[open]")].map(x => x.dataset.id)); });
+  for (const x of document.querySelectorAll("[data-tip]")) x.onclick = async () => {
+    const id = x.dataset.tip, s = x.dataset.st, tips = { ...meta.tips }, was = tips[id];
+    if (s === "new") delete tips[id]; else tips[id] = { s, d: s === "no" ? "" : was?.d || now };
+    try { await saveMeta({ tips: JSON.stringify(tips) }); meta.tips = tips; render(); } catch (e) { $("#tmsg").textContent = why(e); }
+  };
+}
 function finance() {
   const arts = articles(), tot = arts.reduce((s, a) => s + a.a, 0), res = cur.rev - tot, wt = prv.cost + exP.sum, sel = arts.find(a => a.n === S.art) || arts[0], cg = arts.find(a => a.cogs);
   const days = per.days.length < 7 ? D.range(D.add(S.end, -13), S.end) : per.days, dA = D.agg(base.by, days, base.costs), dE = D.spend(base.exp, days, base.by), pd = { rev: d => dA.day[d].rev, exp: d => dA.day[d].cost + (dE.day[d] || 0), res: d => dA.day[d].rev - dA.day[d].cost - (dE.day[d] || 0) }[S.fin];
@@ -304,7 +327,7 @@ function connect() {
   if (m?.rows) mapping();
 }
 const okOpen = o => o.length === 4 && o.every(x => Number.isInteger(x) && x >= 0 && x <= 24) && o[0] < o[1] && o[2] < o[3];
-const saveMeta = p => db.doc("meta/main").set({ name: meta.name, costs: JSON.stringify(meta.costs), open: meta.open.join(","), ...p });
+const saveMeta = p => db.doc("meta/main").set({ name: meta.name, costs: JSON.stringify(meta.costs), open: meta.open.join(","), tips: JSON.stringify(meta.tips), ...p });
 let lib;
 const xlsx = () => lib ||= new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload = () => ok(XLSX); s.onerror = () => { lib = null; no(); }; document.head.append(s); });
 async function load(f) {
@@ -422,12 +445,12 @@ function guestView(k) {
 function shell() {
   const nm = isDemo ? "" : meta.name;
   $("#rail").innerHTML = `<b>${esc(meta.name || "Моя кав'ярня")}</b>` + Object.entries(VIEWS).map(([k, t]) => `<a href="#${k}" ${k === S.view ? 'aria-current="page"' : ""}>${ic(k)}${t}</a>`).join("");
-  $("#title").textContent = { home: nm ? nm + " у цифрах" : "Кав'ярня в цифрах", menu: "Меню і страви", guests: "Лояльність", finance: "Фінанси", connect: "Підключення каси" }[S.view];
-  $("#sub").textContent = S.view === "connect" ? "Продажі з вашого термінала" : S.view === "guests" ? `Хто приходить, хто зникає. Дані по ${dm(base.last)}` : `${D.toDate(S.end).toLocaleDateString("uk-UA", { weekday: "long" }).replace(/^./, c => c.toUpperCase())}, ${dm(S.end)}. Період: ${span(per.days)}`;
-  $("#bar").innerHTML = S.view === "connect" || S.view === "guests" ? "" : seg("per", S.per, [["day", "День"], ["week", "7 днів"], ["m30", "30 днів"], ["month", "Місяць"]]) + `<div class="date"><button data-mv="-1" aria-label="Назад">‹</button><input type="date" id="dt" aria-label="Кінець періоду" min="${base.first}" max="${base.last}" value="${S.end}"><button data-mv="1" aria-label="Вперед">›</button></div>`;
+  $("#title").textContent = { home: nm ? nm + " у цифрах" : "Кав'ярня в цифрах", menu: "Меню і страви", guests: "Лояльність", finance: "Фінанси", tips: "Поради для бізнесу", connect: "Підключення каси" }[S.view];
+  $("#sub").textContent = S.view === "connect" ? "Продажі з вашого термінала" : S.view === "tips" ? "Рахую за вашими продажами й витратами, оновлюю щодня" : S.view === "guests" ? `Хто приходить, хто зникає. Дані по ${dm(base.last)}` : `${D.toDate(S.end).toLocaleDateString("uk-UA", { weekday: "long" }).replace(/^./, c => c.toUpperCase())}, ${dm(S.end)}. Період: ${span(per.days)}`;
+  $("#bar").innerHTML = ["connect", "guests", "tips"].includes(S.view) ? "" : seg("per", S.per, [["day", "День"], ["week", "7 днів"], ["m30", "30 днів"], ["month", "Місяць"]]) + `<div class="date"><button data-mv="-1" aria-label="Назад">‹</button><input type="date" id="dt" aria-label="Кінець періоду" min="${base.first}" max="${base.last}" value="${S.end}"><button data-mv="1" aria-label="Вперед">›</button></div>`;
   $("#note").innerHTML = isDemo && dbState !== "wait" && S.view !== "connect" ? `<span>Це вигадані дані для прикладу.</span><a href="#connect">Підключити свою касу</a>` : "";
 }
-function render() { charts = []; hideTip(); calc(); shell(); ({ home, menu, guests: guestsView, finance, connect })[S.view](); if ($("#dt")) $("#dt").onchange = e => { const v = e.target.value; if (v >= base.first && v <= base.last) { S.end = v; render(); } }; }
+function render() { charts = []; hideTip(); calc(); shell(); ({ home, menu, guests: guestsView, finance, tips: tipsView, connect })[S.view](); if ($("#dt")) $("#dt").onchange = e => { const v = e.target.value; if (v >= base.first && v <= base.last) { S.end = v; render(); } }; }
 const form = () => Object.fromEntries([...document.querySelectorAll("#ef input,#ef select,#nf input")].map(e => [e.id, e.type === "checkbox" ? e.checked : e.value]));
 const put = f => { for (const k in f || {}) { const e = document.getElementById(k); if (e) e.type === "checkbox" ? e.checked = f[k] : e.value = f[k]; } };
 let rt;
@@ -456,7 +479,7 @@ function art(a) { S.art = a.dataset.a; const x = document.querySelector(".river"
 document.addEventListener("keydown", e => { const a = e.target.closest?.("[data-a]"); if (a && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); art(a); } });
 
 rebuild(); route();
-const h = window.claude?.hot, keep = ["per", "end", "q", "f", "sort", "seg", "gq", "gsort", "art", "fin", "imp"];
+const h = window.claude?.hot, keep = ["per", "end", "q", "f", "sort", "seg", "gq", "gsort", "art", "fin", "imp", "adv"];
 h?.snapshot?.(() => ({ s: Object.fromEntries(keep.map(k => [k, S[k]])), f: form() }));
 h?.ready?.(d => { if (d?.s) { Object.assign(S, d.s); rebuild(); render(); put(d.f); } });
 (async () => {
@@ -471,6 +494,6 @@ h?.ready?.(d => { if (d?.s) { Object.assign(S, d.s); rebuild(); render(); put(d.
     if (!s.metadata.fromCache) { clearTimeout(slow); if (dbState !== "ok") { dbState = "ok"; setTimeout(sync, 500); } } refresh();
   }, fail);
   db.collection("expenses").onSnapshot(s => { realExp = s.docs.map(x => ({ id: x.id, ...x.data() })); refresh(); }, fail);
-  db.doc("meta/main").onSnapshot(s => { const v = s.data() || {}; let c = []; try { c = JSON.parse(v.costs || "[]"); } catch {} const o = String(v.open || "").split(",").map(Number); meta = { name: v.name || "", costs: c, open: okOpen(o) ? o : [8, 20, 9, 20] }; refresh(); }, fail);
+  db.doc("meta/main").onSnapshot(s => { const v = s.data() || {}; let c = []; try { c = JSON.parse(v.costs || "[]"); } catch {} const o = String(v.open || "").split(",").map(Number); meta = { name: v.name || "", costs: c, open: okOpen(o) ? o : [8, 20, 9, 20], tips: (() => { try { return JSON.parse(v.tips || "{}") || {}; } catch { return {}; } })() }; refresh(); }, fail);
 })();
 }

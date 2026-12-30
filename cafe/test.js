@@ -26,5 +26,8 @@ const hh = D.hourly(hb, ["2026-12-20", "2026-12-21"], [{ d: "2026-12-01", a: 100
 A.deepEqual([hh.days, hh.one.toFixed(1), hh.rows.length, hh.rows[0].res.toFixed(1), hh.rows[1].res.toFixed(1), hh.rows[1].sum.toFixed(1)], [1, "83.3", 2, "116.7", "-43.3", "73.3"]);
 A.equal(Math.round(D.hourly(hb, ["2026-12-21"], [{ d: "2026-12-01", a: 1000, cat: "Оренда", rep: "day" }], new Map(), [8, 20, 9, 20]).rows.at(-1).sum), -720);
 const wo = { d: "2026-12-21", h: 9, o: "1", i: "Чай", c: "А", q: 1, a: 50, s: 0, k: null, g: null, p: "", b: null, w: 50 }; A.deepEqual(D.unpack(D.pack(wo.d, [wo])), [wo]);
-const m = D.demo("2026-12-27"); A.equal(m.rows.at(-1).d, "2026-12-26");
+const m = D.demo("2026-12-27");
+const Adv = require("./advice.js"), dby = new Map(); for (const r of m.rows) { if (!dby.has(r.d)) dby.set(r.d, []); dby.get(r.d).push(r); }
+const ad = Adv.advise({ by: dby, exp: m.exp, costs: new Map(), open: [8, 20, 9, 20], end: "2026-12-26" }); A.ok(ad.tips.length > 3); A.ok(ad.tips.every(t => t.steps.length && Number.isFinite(t.sum) && !/NaN|undefined|null|Infinity/.test(t.title + t.why + t.steps.join() + t.how)));
+A.equal(Adv.advise({ by: new Map(), exp: [], costs: new Map(), open: [8, 20, 9, 20], end: "2026-12-26" }), null); A.equal(m.rows.at(-1).d, "2026-12-26");
 const big = D.pack("x", m.rows.filter(r => r.d === "2026-12-26")); console.log("ok; демо рядків", m.rows.length, "байт/день", JSON.stringify(big).length);
