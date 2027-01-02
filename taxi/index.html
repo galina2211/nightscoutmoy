@@ -69,14 +69,16 @@ th{font-weight:400;font-size:14px;color:var(--dim)}td:last-child{font-weight:600
 <div class="row"><button class="go" id="expSave" disabled>Додати витрату</button><button type="button" id="expDel" hidden>Видалити</button><button type="button" id="expNo" hidden>Скасувати</button></div>
 <p class="msg" id="expM" role="status"></p></form></section></div>
 <section><h2>Прогноз</h2><div class="two"><div>
-<div class="ans"><strong id="ansT">Ще мало даних</strong><span id="ansP">Запиши першу зміну, і тут з’явиться прогноз.</span><div class="bar" id="barW" hidden><i id="bar"></i></div></div>
+<div class="ans"><strong id="ansT">Ще мало даних</strong><span id="ansP">Запиши першу зміну, і тут з’явиться прогноз.</span><p id="need" style="margin:12px 0 0;font-weight:600" hidden></p><div class="bar" id="barW" hidden><i id="bar"></i></div></div>
 <table><thead><tr><th>За період<th>Чистими<th>Відкладеш</thead><tbody id="fc"></tbody></table><p class="hint" id="fcN" style="margin-top:12px"></p></div>
 <div><p class="hint">Зміни тут зберігаються самі. Машина списується щодня, починаючи з першого запису.</p>
 <div class="pair"><label>Хочу назбирати, грн<input id="goal" inputmode="decimal" autocomplete="off" placeholder="Наприклад, 50 000"></label>
 <label>Вже відкладено, грн<input id="saved" inputmode="decimal" autocomplete="off" placeholder="0"></label>
 <label>Відкладаю з чистих<select id="pct"><option value="100">100% (усе)<option value="75">75%<option value="50">50%<option value="30">30%<option value="20">20%<option value="10">10%</select></label>
 <label>Змін на тиждень<select id="week"><option>1<option>2<option>3<option>4<option>5<option>6<option>7</select></label>
-<label>Машина за день, грн<input id="rent" inputmode="decimal" autocomplete="off"></label></div><p class="msg" id="setM" role="status"></p></div></div></section>
+<label>Машина за день, грн<input id="rent" inputmode="decimal" autocomplete="off"></label>
+<label>На життя за місяць, грн<input id="life" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+<label>Назбирати до дати<input type="date" id="due"></label></div><p class="msg" id="setM" role="status"></p></div></div></section>
 <section style="border:0"><h2>Історія</h2><div class="row mon"><button id="prev" aria-label="Попередній місяць">‹</button><b id="monT"></b><button id="next" aria-label="Наступний місяць">›</button></div>
 <p class="hint" id="monS"></p><div id="list"></div></section>
 </main><div id="toast" hidden role="status"><span>Видалено</span><button id="undo">Повернути</button></div>
@@ -90,7 +92,7 @@ const num=v=>{v=String(v).replace(/[\s\u00a0₴]/g,'').replace(',','.');if(v==='
 const fmt=n=>(n<0?'−':'')+Math.abs(Math.round(n)).toLocaleString('uk-UA').replace(/\s/g,'\u00a0');
 const uah=n=>fmt(n)+'\u00a0₴',N=v=>Number.isFinite(+v)?+v:0;
 const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
-const DEF={rent:1000,goal:0,saved:0,pct:100,week:6};
+const DEF={rent:1000,goal:0,saved:0,pct:100,week:6,life:0,due:''};
 let db,docs={},days={},exps=[],set={...DEF},ok={},mon=today().slice(0,7),edit=null,undo,tt,touched={},picked={};
 const dayNet=d=>N(d.income)-N(d.rent)-N(d.charge),total=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 const say=(i,t,bad)=>{$(i).textContent=t;$(i).classList.toggle('bad',!!bad)};
@@ -108,16 +110,18 @@ function fillDay(){const d=docs[$('date').value];
  $('rentV').textContent=fmt(d&&N(d.rent)?N(d.rent):set.rent);
  $('dayDel').hidden=!d;$('daySave').textContent=d?'Оновити день':'Зберегти день'}
 function forecast(){
- const all=Object.values(days).filter(d=>N(d.income)>0&&d.date<=today()).map(d=>d.date).sort(),tb=$('fc');tb.replaceChildren();$('fcN').textContent='';$('barW').hidden=true;
+ const all=Object.values(days).filter(d=>N(d.income)>0&&d.date<=today()).map(d=>d.date).sort(),tb=$('fc');tb.replaceChildren();$('fcN').textContent='';$('barW').hidden=$('need').hidden=true;
  if(set.goal>0){$('barW').hidden=false;$('bar').style.width=Math.min(100,set.saved/set.goal*100)+'%'}
  if(!all.length){$('ansT').textContent='Ще мало даних';$('ansP').textContent='Запиши першу зміну, і тут з’явиться прогноз.';return}
  const last=all[all.length-1],end=gap(last,today())>30?last:today(),from=add(end,-29),inW=x=>x.date>=from&&x.date<=end;
  const w=Object.values(days).filter(inW),e=exps.filter(inW),worked=w.filter(d=>N(d.income)>0).length;
  const first=[...w,...e].map(x=>x.date).sort()[0],span=Math.max(7,gap(first,end)+1),car=total(w,d=>N(d.rent))/w.length;
- const shift=total(w,d=>N(d.income)-N(d.charge))/worked,oth=total(e,x=>N(x.amount))/span,day=shift*set.week/7-car-oth,put=Math.max(0,day)*set.pct/100;
+ const shift=total(w,d=>N(d.income)-N(d.charge))/worked,oth=total(e,x=>N(x.amount))/span,live=Math.max(set.life/30,oth),day=shift*set.week/7-car-live,put=Math.max(0,day)*set.pct/100;
  for(const [t,n] of [['Тиждень',7],['Місяць',30],['3 місяці',90],['Рік',365]]){const r=tb.insertRow();[t,uah(day*n),uah(put*n)].forEach(x=>r.insertCell().textContent=x)}
- $('fcN').textContent=`Рахую з останніх 30 днів (змін: ${worked}): у середньому ${uah(shift)} за зміну після зарядки, машина ${uah(car)} щодня, навіть у вихідний, інші витрати ${uah(oth)} на день.`+(worked<5?' Після 5 змін прогноз стане точнішим.':'');
- const left=set.goal-set.saved;
+ $('fcN').textContent=`Рахую з останніх 30 днів (змін: ${worked}): у середньому ${uah(shift)} за зміну після зарядки, машина ${uah(car)} щодня, навіть у вихідний, на життя та інше ${uah(live)} на день.`+(worked<5?' Після 5 змін прогноз стане точнішим.':'');
+ const left=set.goal-set.saved,dn=set.due?gap(today(),set.due):0;
+ if(left>0&&dn>0){const ch=total(w,d=>N(d.charge))/worked,avg=total(w,d=>N(d.income))/worked;$('need').hidden=false;
+  $('need').textContent=`Щоб встигнути до ${D(set.due).toLocaleDateString('uk-UA',{day:'numeric',month:'long',year:'numeric'})}, заробляй ${uah((left/dn+set.rent+live)*7/set.week+ch)} за зміну. Зараз у середньому ${uah(avg)}.`}
  if(!set.goal){$('ansT').textContent=uah(put*30)+' за місяць';$('ansP').textContent='Стільки зможеш відкласти. Впиши суму, яку хочеш назбирати, і покажу дату.'}
  else if(left<=0){$('ansT').textContent='Ціль досягнута';$('ansP').textContent=`Відкладено ${uah(set.saved)} з ${uah(set.goal)}.`}
  else if(put<=0){$('ansT').textContent='Поки виходить мінус';$('ansP').textContent='Витрати більші за заробіток, тому відкласти не вийде.'}
@@ -166,9 +170,9 @@ $('expDel').onclick=()=>{const o=exps.find(x=>x.id===edit);if(!o)return openExp(
 $('expNo').onclick=()=>openExp(null);
 $('undo').onclick=()=>{$('toast').hidden=true;undo().catch(fail('dayM'))};
 let q=Promise.resolve();
-const SF=['goal','saved','pct','week','rent'];
-const showSet=()=>SF.forEach(k=>{if(document.activeElement!==$(k))$(k).value=(k==='goal'||k==='saved')&&!set[k]?'':set[k]});
-for(const k of SF){$(k).disabled=true;$(k).addEventListener('change',()=>{const v=num($(k).value)??DEF[k];if(Number.isNaN(v))return say('setM','Сума має бути числом.',1);
+const SF=['goal','saved','pct','week','rent','life','due'];
+const showSet=()=>SF.forEach(k=>{if(document.activeElement!==$(k))$(k).value=['goal','saved','life'].includes(k)&&!set[k]?'':set[k]});
+for(const k of SF){$(k).disabled=true;$(k).addEventListener('change',()=>{const v=k==='due'?$(k).value:num($(k).value)??DEF[k];if(Number.isNaN(v))return say('setM','Сума має бути числом.',1);
  if(v===set[k])return;if(k==='rent')Object.values(days).filter(d=>d.auto&&d.date<today()).forEach(({auto,...d})=>{q=q.then(()=>putDay(d)).catch(fail('setM'))});set={...set,[k]:v};render();const s={...set};q=q.then(()=>db.doc('settings/main').set(s)).then(()=>say('setM','Збережено.'),fail('setM'))})}
 const step=n=>{const d=D(mon+'-01');d.setMonth(d.getMonth()+n);mon=iso(d).slice(0,7);history()};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
@@ -183,7 +187,7 @@ render();
  const good=x=>/^\d{4}-\d\d-\d\d$/.test(x.date);
  db.collection('days').orderBy('date','desc').limit(1000).onSnapshot(s=>{docs={};s.docs.forEach(d=>{const x=d.data();if(good(x))docs[x.date]=x});got('days',s)},dead);
  db.collection('expenses').orderBy('date','desc').limit(1000).onSnapshot(s=>{exps=s.docs.map(d=>({...d.data(),id:d.id})).filter(good);got('exps',s)},dead);
- db.doc('settings/main').onSnapshot(s=>{set={...DEF,...(s.data()||{})};for(const k in DEF)set[k]=Number.isFinite(set[k])?set[k]:DEF[k];showSet();got('set',s)},dead);
+ db.doc('settings/main').onSnapshot(s=>{set={...DEF,...(s.data()||{})};if(!/^\d{4}-\d\d-\d\d$/.test(set.due))set.due='';for(const k in DEF)if(k!=='due')set[k]=Number.isFinite(set[k])?set[k]:DEF[k];showSet();got('set',s)},dead);
 })();
 }</script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('[data-keep]').forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
