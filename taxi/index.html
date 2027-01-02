@@ -71,7 +71,7 @@ th{font-weight:400;font-size:14px;color:var(--dim)}td:last-child{font-weight:600
 <section><h2>Прогноз</h2><div class="two"><div>
 <div class="ans"><strong id="ansT">Ще мало даних</strong><span id="ansP">Запиши першу зміну, і тут з’явиться прогноз.</span><div class="bar" id="barW" hidden><i id="bar"></i></div></div>
 <table><thead><tr><th>За період<th>Чистими<th>Відкладеш</thead><tbody id="fc"></tbody></table><p class="hint" id="fcN" style="margin-top:12px"></p></div>
-<div><p class="hint">Зміни тут зберігаються самі.</p>
+<div><p class="hint">Зміни тут зберігаються самі. Машина списується щодня, починаючи з першого запису.</p>
 <div class="pair"><label>Хочу назбирати, грн<input id="goal" inputmode="decimal" autocomplete="off" placeholder="Наприклад, 50 000"></label>
 <label>Вже відкладено, грн<input id="saved" inputmode="decimal" autocomplete="off" placeholder="0"></label>
 <label>Відкладаю з чистих<select id="pct"><option value="100">100% (усе)<option value="75">75%<option value="50">50%<option value="30">30%<option value="20">20%<option value="10">10%</select></label>
@@ -91,14 +91,17 @@ const fmt=n=>(n<0?'−':'')+Math.abs(Math.round(n)).toLocaleString('uk-UA').repl
 const uah=n=>fmt(n)+'\u00a0₴',N=v=>Number.isFinite(+v)?+v:0;
 const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
 const DEF={rent:1000,goal:0,saved:0,pct:100,week:6};
-let db,days={},exps=[],set={...DEF},ok={},mon=today().slice(0,7),edit=null,undo,tt,touched={},picked={};
+let db,docs={},days={},exps=[],set={...DEF},ok={},mon=today().slice(0,7),edit=null,undo,tt,touched={},picked={};
 const dayNet=d=>N(d.income)-N(d.rent)-N(d.charge),total=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 const say=(i,t,bad)=>{$(i).textContent=t;$(i).classList.toggle('bad',!!bad)};
 const fail=i=>()=>say(i,'Не збереглося. Перевір інтернет і спробуй ще раз.',1);
 
 function stats(m){const a=Object.values(days).filter(d=>d.date.startsWith(m)),e=exps.filter(x=>x.date.startsWith(m));
  const r={inc:total(a,d=>N(d.income)),rent:total(a,d=>N(d.rent)),ch:total(a,d=>N(d.charge)),oth:total(e,x=>N(x.amount))};r.net=r.inc-r.rent-r.ch-r.oth;return r}
-function fillDay(){const d=days[$('date').value];
+// Машина списується щодня: дні без запису від першої зміни до сьогодні теж мають оренду
+function build(){days={...docs};const f=Object.keys(docs).sort()[0];if(!f||!ok.set)return;
+ for(let d=f,t=today();d<=t;d=add(d,1))if(!days[d])days[d]={date:d,income:0,charge:0,rent:set.rent,auto:1}}
+function fillDay(){const d=docs[$('date').value];
  if(!touched.income)$('income').value=d?N(d.income):'';
  if(!touched.charge)$('charge').value=d&&N(d.charge)?N(d.charge):'';
  if(!touched.rentOn)$('rentOn').checked=d?N(d.rent)>0:true;
@@ -110,10 +113,10 @@ function forecast(){
  if(!all.length){$('ansT').textContent='Ще мало даних';$('ansP').textContent='Запиши першу зміну, і тут з’явиться прогноз.';return}
  const last=all[all.length-1],end=gap(last,today())>30?last:today(),from=add(end,-29),inW=x=>x.date>=from&&x.date<=end;
  const w=Object.values(days).filter(inW),e=exps.filter(inW),worked=w.filter(d=>N(d.income)>0).length;
- const first=[...w,...e].map(x=>x.date).sort()[0],span=Math.max(7,gap(first,end)+1);
- const shift=total(w,dayNet)/worked,oth=total(e,x=>N(x.amount))/span,day=shift*set.week/7-oth,put=Math.max(0,day)*set.pct/100;
+ const first=[...w,...e].map(x=>x.date).sort()[0],span=Math.max(7,gap(first,end)+1),car=total(w,d=>N(d.rent))/w.length;
+ const shift=total(w,d=>N(d.income)-N(d.charge))/worked,oth=total(e,x=>N(x.amount))/span,day=shift*set.week/7-car-oth,put=Math.max(0,day)*set.pct/100;
  for(const [t,n] of [['Тиждень',7],['Місяць',30],['3 місяці',90],['Рік',365]]){const r=tb.insertRow();[t,uah(day*n),uah(put*n)].forEach(x=>r.insertCell().textContent=x)}
- $('fcN').textContent=`Рахую з останніх 30 днів (змін: ${worked}): у середньому ${uah(shift)} за зміну після машини й зарядки, інші витрати ${uah(oth)} на день.`+(worked<5?' Після 5 змін прогноз стане точнішим.':'');
+ $('fcN').textContent=`Рахую з останніх 30 днів (змін: ${worked}): у середньому ${uah(shift)} за зміну після зарядки, машина ${uah(car)} щодня, навіть у вихідний, інші витрати ${uah(oth)} на день.`+(worked<5?' Після 5 змін прогноз стане точнішим.':'');
  const left=set.goal-set.saved;
  if(!set.goal){$('ansT').textContent=uah(put*30)+' за місяць';$('ansP').textContent='Стільки зможеш відкласти. Впиши суму, яку хочеш назбирати, і покажу дату.'}
  else if(left<=0){$('ansT').textContent='Ціль досягнута';$('ansP').textContent=`Відкладено ${uah(set.saved)} з ${uah(set.goal)}.`}
@@ -127,10 +130,10 @@ function history(){
  $('list').replaceChildren(...rows.map(r=>{const b=document.createElement('button'),dt=D(r.date).toLocaleDateString('uk-UA',{day:'numeric',month:'short',weekday:'short'});
   const v=r.d?dayNet(r.d):-N(r.x.amount),q=el('b',uah(v));if(v<0)q.className='bad';
   b.append(el('span',dt+(r.x?', '+(r.x.cat||'Інше'):'')),q);
-  const sm=r.d?`Заробив ${uah(N(r.d.income))}, машина ${uah(N(r.d.rent))}`+(N(r.d.charge)?`, зарядка ${uah(N(r.d.charge))}`:''):r.x.note;if(sm)b.append(el('small',sm));
+  const sm=r.d&&r.d.auto?`Без зміни, машина ${uah(N(r.d.rent))}`:r.d?`Заробив ${uah(N(r.d.income))}, машина ${uah(N(r.d.rent))}`+(N(r.d.charge)?`, зарядка ${uah(N(r.d.charge))}`:''):r.x.note;if(sm)b.append(el('small',sm));
   b.onclick=()=>r.d?openDay(r.date):openExp(r.x);return b}));
  if(!rows.length)$('list').append(el('p','За цей місяць записів немає.'));else $('monS').textContent+=' Натисни на запис, щоб виправити.'}
-function render(){const s=stats(today().slice(0,7));$('net').textContent=ok.days&&ok.exps?uah(s.net):'—';
+function render(){build();const s=stats(today().slice(0,7));$('net').textContent=ok.days&&ok.exps?uah(s.net):'—';
  $('sum').replaceChildren(...[['Заробіток',s.inc],['Машина',s.rent],['Зарядка',s.ch],['Інше',s.oth]].map(([a,b])=>{const q=el('span',a+' ');q.append(el('b',uah(b)));return q}));
  fillDay();if(ok.days&&ok.exps&&ok.set)forecast();history()}
 function openDay(d){touched={};picked.date=1;$('date').value=d;fillDay();say('dayM','');$('dayS').scrollIntoView()}
@@ -147,14 +150,14 @@ $('rentOn').addEventListener('change',()=>touched.rentOn=1);
 $('date').addEventListener('change',()=>{picked.date=1;touched={};say('dayM','');fillDay()});
 $('eDate').addEventListener('change',()=>picked.eDate=1);
 $('dayF').addEventListener('submit',e=>{e.preventDefault();
- if(!picked.date&&$('date').value!==today()&&!days[today()])$('date').value=today();
- const date=$('date').value,inc=num($('income').value),ch=num($('charge').value)??0,old=days[date];
+ if(!picked.date&&$('date').value!==today()&&!docs[today()])$('date').value=today();
+ const date=$('date').value,inc=num($('income').value),ch=num($('charge').value)??0,old=docs[date];
  if(inc===null)return say('dayM','Впиши заробіток. Якщо не працював, постав 0.',1);
  if(Number.isNaN(inc)||Number.isNaN(ch))return say('dayM','Сума має бути числом, наприклад 3200.',1);
  const d={...old,date,income:inc,charge:ch,rent:$('rentOn').checked?(old&&N(old.rent)||set.rent):0};
  say('dayM','Зберігаю…');$('daySave').disabled=true;
  putDay(d).then(()=>{touched={};say('dayM',`Збережено. Чистими за день ${uah(dayNet(d))}.`);fillDay()},fail('dayM')).finally(()=>$('daySave').disabled=false)});
-$('dayDel').onclick=()=>{const d=days[$('date').value];if(d)db.doc('days/'+d.date).delete().then(()=>{touched={};say('dayM','');fillDay();removed(()=>putDay(d))},fail('dayM'))};
+$('dayDel').onclick=()=>{const d=docs[$('date').value];if(d)db.doc('days/'+d.date).delete().then(()=>{touched={};say('dayM','');fillDay();removed(()=>putDay(d))},fail('dayM'))};
 $('expF').addEventListener('submit',e=>{e.preventDefault();const a=num($('eSum').value);if(!a)return say('expM','Впиши суму, наприклад 250.',1);
  const x={date:picked.eDate?$('eDate').value:today(),amount:a,cat:$('eCat').value,note:$('eNote').value.trim()};
  say('expM','Зберігаю…');$('expSave').disabled=true;
@@ -166,7 +169,7 @@ let q=Promise.resolve();
 const SF=['goal','saved','pct','week','rent'];
 const showSet=()=>SF.forEach(k=>{if(document.activeElement!==$(k))$(k).value=(k==='goal'||k==='saved')&&!set[k]?'':set[k]});
 for(const k of SF){$(k).disabled=true;$(k).addEventListener('change',()=>{const v=num($(k).value)??DEF[k];if(Number.isNaN(v))return say('setM','Сума має бути числом.',1);
- if(v===set[k])return;set={...set,[k]:v};render();const s={...set};q=q.then(()=>db.doc('settings/main').set(s)).then(()=>say('setM','Збережено.'),fail('setM'))})}
+ if(v===set[k])return;if(k==='rent')Object.values(days).filter(d=>d.auto&&d.date<today()).forEach(({auto,...d})=>{q=q.then(()=>putDay(d)).catch(fail('setM'))});set={...set,[k]:v};render();const s={...set};q=q.then(()=>db.doc('settings/main').set(s)).then(()=>say('setM','Збережено.'),fail('setM'))})}
 const step=n=>{const d=D(mon+'-01');d.setMonth(d.getMonth()+n);mon=iso(d).slice(0,7);history()};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clock();render()}});
@@ -178,7 +181,7 @@ render();
  const dead=()=>{clearTimeout(slow);say('dayM','Зв’язок зі сховищем втрачено. Відкрий сторінку ще раз.',1)};
  const got=(k,s)=>{if(!s.metadata.fromCache&&!ok[k]){ok[k]=1;if(ok.days&&ok.exps&&ok.set){clearTimeout(slow);say('dayM','');$('daySave').disabled=$('expSave').disabled=false;SF.forEach(i=>$(i).disabled=false)}}render()};
  const good=x=>/^\d{4}-\d\d-\d\d$/.test(x.date);
- db.collection('days').orderBy('date','desc').limit(1000).onSnapshot(s=>{days={};s.docs.forEach(d=>{const x=d.data();if(good(x))days[x.date]=x});got('days',s)},dead);
+ db.collection('days').orderBy('date','desc').limit(1000).onSnapshot(s=>{docs={};s.docs.forEach(d=>{const x=d.data();if(good(x))docs[x.date]=x});got('days',s)},dead);
  db.collection('expenses').orderBy('date','desc').limit(1000).onSnapshot(s=>{exps=s.docs.map(d=>({...d.data(),id:d.id})).filter(good);got('exps',s)},dead);
  db.doc('settings/main').onSnapshot(s=>{set={...DEF,...(s.data()||{})};for(const k in DEF)set[k]=Number.isFinite(set[k])?set[k]:DEF[k];showSet();got('set',s)},dead);
 })();
